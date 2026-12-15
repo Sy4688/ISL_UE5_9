@@ -195,11 +195,22 @@ def make_retargeter(take, source_mesh, target_mesh=TARGET_MESH):
     return rtg
 
 
+def duplicate_and_retarget(assets, source_mesh, target_mesh, rtg, search):
+    """IKRetargetBatchOperation.duplicate_and_retarget, copies next to the source with `search` removed from the name.
+    Keyword arguments: UE 5.9 added a target_path parameter before use_source_path, so the 5.7 positional call
+    (..., '', '', '', False) passed False as the target path and failed."""
+    kw = dict(search=search, replace='', prefix='', suffix='', use_source_path=False)
+    try:
+        return unreal.IKRetargetBatchOperation.duplicate_and_retarget(assets, source_mesh, target_mesh, rtg,
+                                                                      target_path='', **kw)
+    except TypeError:       # UE 5.7: no target_path
+        return unreal.IKRetargetBatchOperation.duplicate_and_retarget(assets, source_mesh, target_mesh, rtg, **kw)
+
+
 def retarget(take, raw, source_mesh, rtg, target_mesh=TARGET_MESH):
     ar = unreal.AssetRegistryHelpers.get_asset_registry()
     data = [ar.get_asset_by_object_path(a.get_path_name()) for a in raw]
-    made = unreal.IKRetargetBatchOperation.duplicate_and_retarget(
-        data, source_mesh, unreal.load_asset(target_mesh), rtg, '_Rokoko', '', '', '', False)
+    made = duplicate_and_retarget(data, source_mesh, unreal.load_asset(target_mesh), rtg, '_Rokoko')
     out = []
     for d in made:
         name = str(d.asset_name)

@@ -190,8 +190,7 @@ def retarget_clips(items, log=None):
         dst = '%s/A_%s' % (CLIPS, name)
         if eal.does_asset_exist(dst):
             eal.delete_asset(dst)
-        made = unreal.IKRetargetBatchOperation.duplicate_and_retarget(
-            [ar.get_asset_by_object_path(raw + '.A_%s_Src' % name)], mesh, tm, rtg, '_Src', '', '', '', False)
+        made = rt.duplicate_and_retarget([ar.get_asset_by_object_path(raw + '.A_%s_Src' % name)], mesh, tm, rtg, '_Src')
         if str(made[0].package_name) != dst:
             eal.rename_asset(str(made[0].package_name), dst)
         anim = unreal.load_asset(dst)
@@ -223,9 +222,8 @@ def import_clips(items, retarget=True, root=True):
         dst = '%s/A_%s' % (CLIPS, name)
         if eal.does_asset_exist(dst):
             eal.delete_asset(dst)
-        made = unreal.IKRetargetBatchOperation.duplicate_and_retarget(
-            [ar.get_asset_by_object_path(raw.get_path_name())], mesh, unreal.load_asset(rt.TARGET_MESH), rtg,
-            '_Src', '', '', '', False)
+        made = rt.duplicate_and_retarget([ar.get_asset_by_object_path(raw.get_path_name())], mesh,
+                                         unreal.load_asset(rt.TARGET_MESH), rtg, '_Src')
         d = made[0]
         if str(d.package_name) != dst:
             eal.rename_asset(str(d.package_name), dst)
@@ -722,10 +720,13 @@ def _sample(X, C, fps, u):
     return out, c
 
 
-def bake(segments, out_path, length_s, clip_paths, fps=60, template=None, steady_height=False):
+def bake(segments, out_path, length_s, clip_paths, fps=None, template=None, steady_height=False):
     """segments: isl_schedule.segments output (key or None for rest, lesson t0, t1, clip seconds at t0, rate).
     clip_paths: {key: clip asset path}. Writes out_path, an AnimSequence of length_s on Vivian's skeleton holding
     the rest pose wherever no sign plays. Consecutive segments crossfade over their overlap.
+    fps: the bake's key rate; None = the template clip's own rate (60 for the dictionary clips). On UE 5.9 the
+    duplicated template keeps its own rate whatever set_frame_rate asks, so a 60 fps bake of a 30 fps clip came out
+    twice as long (2026-12-15); a bake whose key count is off now raises.
     steady_height (owner Saranya, 2026-12-06): pelvis, spine, neck and head keep Vivian's own bone offsets in every frame.
     The clips carry the trainer's proportions (pelvis ~10 cm lower), so without this she sinks ~8 cm when a sign starts
     and pops back up in every pause."""
@@ -734,6 +735,8 @@ def bake(segments, out_path, length_s, clip_paths, fps=60, template=None, steady
     if eal.does_asset_exist(out_path):
         eal.delete_asset(out_path)
     anim = eal.duplicate_asset(template, out_path)
+    if fps is None:
+        fps = int(round(AL.get_num_frames(anim) / anim.get_play_length()))
     bones = [str(b) for b in _track_names(anim)]
     curves = sorted({str(c) for k, *_ in segments if k for c in
                      AL.get_animation_curve_names(unreal.load_asset(clip_paths[k]), unreal.RawCurveTrackTypes.RCT_FLOAT)})
@@ -799,6 +802,9 @@ def bake(segments, out_path, length_s, clip_paths, fps=60, template=None, steady
                             'browOuterUp%s', 'browDown%s') for s in ('Left', 'Right')] + ['browInnerUp', 'jawOpen']
     if all(n in have for n in need):
         fixed, notes = rt.face_curves({n: accC[:, have[n]].copy() for n in need})
+        # Both eyes blink together: the phone capture closes them unevenly, which showed as a wink (2026-12-15).
+        both = np.minimum(fixed['eyeBlinkLeft'], fixed['eyeBlinkRight'])
+        fixed['eyeBlinkLeft'], fixed['eyeBlinkRight'] = both, both.copy()
         for n, v in fixed.items():
             if n in have:
                 accC[:, have[n]] = v
@@ -827,6 +833,10 @@ def bake(segments, out_path, length_s, clip_paths, fps=60, template=None, steady
         rt._set_float_curve(anim, ctrl, c, t[::step].tolist(), accC[::step, j].tolist())
     print('  %d of %d bone tracks move' % (moving, len(bones)))
     ctrl.close_bracket(False)
+    got = AL.get_num_frames(anim) + 1
+    if got != N or abs(anim.get_play_length() - (N - 1) / fps) > 0.5 / fps:
+        raise RuntimeError('bake: %s has %d keys over %.2f s, expected %d at %d fps (the engine kept another frame rate; '
+                           'bake at the clip\'s own rate, fps=None)' % (out_path, got, anim.get_play_length(), N, fps))
     eal.save_loaded_asset(anim)
     print('  %s: %d keys at %d fps, %d bones, %d curves, %d segments' % (out_path, N, fps, len(bones), len(curves), len(segs)))
     return anim
@@ -963,6 +973,106 @@ def fix_baked_clipping(anim):
     rt._report(anim.get_name(), body, frames, r)
     rt._write_arms(anim, frames, r['local'], 'ISL sign clipping fix')
     return r
+
+
+# --- One new trainer recording as its own short video (owner Saranya, 2026-12-15) -------------------------------------
+# Neutral stance -> blend into the formed sign -> the sign at its recorded speed -> hold -> blend back -> neutral stance,
+# as in alphabet_plan (the clip's own lift and drop looked like a punch, 2026-12-05). Vivian keeps one height
+# (steady_height) and HEAD_KEEP of the head movement, like the lesson bakes.
+ONE_START = 1.5      # s of neutral stance before the sign starts blending in
+ONE_IN = 0.9         # s blend from the neutral stance into the formed sign
+ONE_HOLD = 0.6       # s the last formed shape is held
+ONE_OUT = 0.9        # s blend back to the neutral stance
+ONE_END = 1.5        # s of neutral stance at the end
+ONE_NEAR = 8.0       # cm: the sign is formed where every signing wrist is within this of its highest point (alphabet_plan)
+NEUTRAL_EASE = 0.6   # s the arms ease into / out of the untouched neutral stance around each neutral stretch
+
+
+def import_one(take, fbx):
+    """One trainer FBX (Mixamo skeleton, any frame rate) -> /Game/Signs/Source/A_<take>_Src and
+    /Game/Signs/<take>/A_<take> (retargeted to Vivian, calibrated, two-handed contacts fixed).
+    /Game/Signs/Clips and sign_index.json are not touched."""
+    folder = lesson_folder(take)
+    if not eal.does_directory_exist(folder):
+        eal.make_directory(folder)
+    mesh = source_mesh()
+    src = 'A_%s_Src' % take
+    _legacy_fbx(lambda: rt._import(fbx, SRC, src, mesh.get_editor_property('skeleton')))
+    raw = unreal.load_asset('%s/%s' % (SRC, src))
+    dst = '%s/A_%s' % (folder, take)
+    if eal.does_asset_exist(dst):
+        eal.delete_asset(dst)
+    ar = unreal.AssetRegistryHelpers.get_asset_registry()
+    made = rt.duplicate_and_retarget([ar.get_asset_by_object_path(raw.get_path_name())], mesh,
+                                     unreal.load_asset(rt.TARGET_MESH), retargeter(), '_Src')
+    if str(made[0].package_name) != dst:
+        eal.rename_asset(str(made[0].package_name), dst)
+    anim = unreal.load_asset(dst)
+    fix_clip_root(anim)
+    if os.path.exists(_contact_backup(take)):
+        os.remove(_contact_backup(take))      # the arms are new
+    fix_hand_contacts(anim)
+    return anim
+
+
+def formed_window(anim, m=None):
+    """(start, end) clip seconds where the sign is formed: inside signing space (analyse's s0..s1), every signing
+    wrist within ONE_NEAR of its highest point there (alphabet_plan.formed_cores)."""
+    np = _np()
+    m = m or analyse(anim)
+    W = _wrists(anim)
+    fps = (len(W) - 1) / anim.get_play_length()
+    hs = ['lr'.index(h) for h in m['hands']]
+    f0, f1 = int(round(m['s0'] * fps)), int(round(m['s1'] * fps))
+    z = W[f0:f1 + 1][:, hs, 2] - W[f0:f1 + 1][:, 2:3, 2]      # height above spine_03
+    idx = np.nonzero(np.all(z >= z.max(axis=0) - ONE_NEAR, axis=1))[0]
+    return (f0 + idx[0]) / fps, max((f0 + idx[-1]) / fps, (f0 + idx[0]) / fps + 0.3)
+
+
+def _neutral_stance(anim, neutral, r, frames):
+    """In each neutral stretch the arms go back to the bake's own neutral stance (A_ISL_Rest, as before the clipping
+    fix), eased over NEUTRAL_EASE: the rest pass swings hanging arms out, which looked like a boxer's stance."""
+    np = _np()
+    loc = r['local']
+    t = np.arange(len(next(iter(loc.values())))) / frames['_fps']
+    w = np.zeros(len(t))
+    for a, b in neutral:
+        w = np.maximum(w, np.minimum(np.clip((t - (a - NEUTRAL_EASE)) / NEUTRAL_EASE, 0, 1),
+                                     np.clip(((b + NEUTRAL_EASE) - t) / NEUTRAL_EASE, 0, 1)))
+    w = w * w * (3 - 2 * w)
+    for b, q in loc.items():
+        loc[b] = rt._slerp(q, frames['_local'][b][0], w)
+    rt._write_arms(anim, frames, loc, 'ISL sign clipping fix + neutral stance')
+
+
+def sign_one_clip(take, fbx, window=None, sequence=True):
+    """One new trainer FBX as its own take: import_one, bake neutral -> sign -> neutral on Vivian's skeleton
+    (/Game/Signs/<take>/A_<take>_Signs), clipping fix with the neutral stance kept, LS_<take>_Signs.
+    window: (start, end) clip seconds of the formed sign, else formed_window. Render with render_many([take], 8)."""
+    clip = import_one(take, fbx)
+    m = analyse(clip)
+    c0, c1 = window or formed_window(clip, m)
+    print('  %s marks %s; formed %.2f-%.2f s' % (take, {k: round(v, 2) if isinstance(v, float) else v for k, v in m.items()}, c0, c1))
+    t0 = ONE_START + ONE_IN                   # formed shape reached
+    t1 = t0 + (c1 - c0)                       # the sign plays at its recorded speed
+    total = t1 + ONE_HOLD + ONE_OUT + ONE_END
+    key, path = take.lower(), clip.get_path_name().split('.')[0]
+    segs = [(None, -1.0, t0, 0.0, 1.0, 0.0, 1e9),
+            (key, ONE_START, t1 + ONE_HOLD + ONE_OUT, c0 - ONE_IN, 1.0, c0, c1),
+            (None, t1 + ONE_HOLD, total + 1.0, 0.0, 1.0, 0.0, 1e9)]
+    _clip_cache.pop(path, None)
+    anim = bake(segs, '%s/A_%s_Signs' % (lesson_folder(take), take), total, {key: path}, steady_height=True)
+    body = rt._body()
+    frames = rt._frames(anim, body.hand_bones)
+    orig = {b: frames['_local'][b][0].copy() for s in 'lr' for b in rt._ARMS[s][1:]}
+    r = rt._fix(body, frames, orig)
+    rt._report(anim.get_name(), body, frames, r)
+    _neutral_stance(anim, [(0.0, ONE_START), (t1 + ONE_HOLD + ONE_OUT, total)], r, frames)
+    print('  after the neutral stance:')
+    rt.measure_clipping(anim)
+    if sequence:
+        build_sign_sequence(take, anim, [], total)
+    return anim, dict(marks=m, window=(c0, c1), segments=segs, length=total)
 
 
 def build_sign_sequence(take, anim, blocks, length):
