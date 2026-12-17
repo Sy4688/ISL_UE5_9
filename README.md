@@ -14,6 +14,7 @@ Download or open `Docs/Brief.html` locally in a browser for the interactive timi
 |---|---|
 | Runtime demo | Vivian signs queued montages through the C++ controller. The existing demo menu plays test sentences and changes quality. The live subtitle test simulates time and expects prepared gloss. |
 | Word lessons | The Python planner matches a **prepared** ISL gloss to clips, fingerspells some gaps, adjusts rate and schedules gaps. Editor tools bake and render it. |
+| External lesson library | [Dataset follow-up and first test](Docs/Audit.md#first-offline-playback-test) covers the 24 matched pairs and the selected excerpt from dataset 06 (Video7). Configure the data root on each PC. |
 | Full takes | A separate Rokoko path retargets continuous signed performances. A full take and a word-by-word reconstruction of the same lesson are different outputs. |
 | Desktop direction | First ship a reviewed offline lesson with a real media clock, replay, captions and tested quality profiles. Evaluate an embedded YouTube source separately. Extension and Pixel Streaming work is deferred. |
 

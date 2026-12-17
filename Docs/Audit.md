@@ -69,6 +69,26 @@ Synthetic 11-second input. Each number is **first planned core start minus capti
 
 Both keep all nine planned signs here. The slower policy catches up across the gap. The faster script is an existing timing experiment, not the recommended default. No evidence here establishes user comprehension, visual quality or realtime frame delivery. Historical 47-sign pose scores, DeepMotion wait times and old archive sizes in `CLAUDE.md` are separate baselines. Do not present any of them as current accuracy or hardware support.
 
+## Follow-up with the interpreter dataset
+
+The owner subsequently supplied an external dataset. The earlier missing-path finding refers to the initial configuration. This PC now resolves the external dataset through its ignored local path override. Other machines need their own copy and local path. Verify that the override loader is present in your checkout. Do not commit local paths, lesson media or subtitle text.
+
+**Input checks on 18 December 2026** — the data folder contains `Video Links.txt`, `SRT Files/` and `Videos/`. Both `isl_signs.lessons()` and `rokoko_take.find_lesson` agreed on all 24 unique video IDs, each matched to one numbered SRT and one local MP4 by the bracketed ID. No online access was needed. Dataset number plus one gives the Unreal take number. The numbers after the slash below are parsed cue positions, counted from one.
+
+- FFprobe reported 19 H.264, four VP9 and one AV1 video streams. All 24 audio tracks are Opus. Explicitly verify packaged audio playback. If necessary, prepare a compatible local derivative in a separate folder and check timing against the original. An MP4 extension alone does not establish the codec.
+- Of 2,658 timestamp lines, the Python reader kept 2,657 cues. Lesson 17 cue 118 has zero start and end with text. Recover its timing from the original media before using it. Five parsed cues have one text line, so confirm their role before assuming bilingual alignment. These are 03/94, 14/125, 16/121, 20/135 and 24/61.
+- Used `isl_schedule.plan` at its default 1.5× ceiling on each complete lesson with only the 249 index selections whose local clip files exist and whose marks passed the probe. This is a simulation with a restricted input dictionary. The existing lesson builder uses the full index. The simulated matcher reported 609 skip decisions, including 73 instances of “that”. In lesson 13, “that” is a teaching target and was skipped seven times. Protect topic terms before applying general exclusions.
+- Full-index matching would request an absent selected variant 971 times across these lessons, counting each matched sign occurrence before fallback. This count is different from the 69 distinct missing selections in the inventory. Restore or explicitly resolve the chosen variants before batch processing.
+
+### First offline playback test
+
+**Candidate** — dataset 06, `Video7`, Learn Subject Pronouns + Not, cues 55–73 inclusive. Use **02:18.060–03:14.321** (56.261 s). This shorter passage avoids a skipped conjunction immediately before it. The repeated negative sentences are a useful test of meaning and replay. No content has been approved for redistribution by this check.
+
+1. With the dataset configured, use `isl_signs.lessons()` to find dataset 6. Read the SRT with `isl_schedule.read_srt` and select Python slice `[54:73]`. Plan it as a standalone passage with fresh spelling history and original cue times. For a trimmed video, subtract exactly 138.060 seconds from both cue endpoints on a working copy. Never change the original.
+2. The Python planner yielded 73 sign events, no reported skips or drops and 16 distinct normalized keys. The live controller contained all 16 with positive durations and the expected underlying clip targets. Check contraction joins, the existing singular-to-plural lookup for “woman” and the literal spelling of the split contraction with the interpreter. Coverage does not establish correctness.
+3. Simulated peak onset lag was 5.467 s, including the intentional offset. The last sign core ended 4.885 s beyond the excerpt. This is a stress case. Measure readability and tail behavior before demo approval. Let the last video frame hold through the final return to neutral. Confirm that replay starts with no leftover sign.
+4. FFmpeg decoded both streams for the candidate without reporting errors. This does not verify packaged Unreal media playback, rendered signing, lip or hand motion, or full-lesson timing. The 24-file scan used metadata only for the other videos.
+
 ## Repeat the audit
 
 1. From the repo root run `python -B Docs/diagnostics/probe.py --check`. Stock Python and Git suffice. It prints disk availability, example input handling and both schedules. Check compares only the rounded synthetic schedules against [expected output](diagnostics/clock.expected.json). Per sign the fields are key, start seconds, end seconds, rate and zero-based block. File existence cannot detect a bad retarget. A clone with no binaries can pass the timing test.
