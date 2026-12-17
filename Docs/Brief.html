@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SignSaathi · A Windows pilot for signed lessons</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:light}body{margin:0;background:#f3f6f3;color:#142f35;font:16px/1.5 "Segoe UI",sans-serif}
+main,header,footer{width:min(1120px,92%);margin:auto}
+header,footer,.row,.metrics,.tabs,.title{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+header,footer{padding:22px 0}header{border-bottom:1px solid #c6d3ce}
+strong.brand{font-size:21px;letter-spacing:-.8px}.mark{display:inline-grid;grid-template-columns:repeat(3,4px);gap:3px;align-items:center;height:22px;margin-right:10px;vertical-align:middle}
+.mark i{background:#087368;height:12px;border-radius:8px}.mark i:nth-child(2){height:22px}.mark i:last-child{height:16px}
+.eyebrow,header small,.tag{font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#24635e}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(36px,5.3vw,65px);line-height:1.04;letter-spacing:-.049em;max-width:720px;margin:10px 0 16px}
+h2{font-size:26px;letter-spacing:-.8px;line-height:1.18}h3{font-size:19px;line-height:1.3;margin:8px 0}
+p,small{color:#445e62}p{max-width:76ch}.hero{padding:42px 0 36px;display:grid;grid-template-columns:2.1fr 1fr;gap:40px;align-items:end}
+.hero p{font-size:18px}.ask{border-left:3px solid #138578;padding:3px 0 3px 20px}.ask p{font-size:16px}
+.panel{padding:clamp(18px,3vw,36px);border-radius:20px;background:#10343a;color:white;box-shadow:0 12px 32px #11363612}
+.panel p,.panel small{color:#c4d8db}.panel .eyebrow{color:#8ee1cb;margin-bottom:5px}
+button{font:inherit;font-size:14px;cursor:pointer;padding:9px 15px;border:1px solid #6f969c;border-radius:8px;background:transparent;color:white}
+button[aria-pressed=true]{background:#ccf5e9;border-color:#ccf5e9;color:#143b40;font-weight:700}
+button:hover{border-color:white}button:focus-visible,input:focus-visible{outline:3px solid #ffd682;outline-offset:4px}
+.tabs{gap:7px}.context{margin:15px 0 24px}
+.track{display:grid;grid-template-columns:105px 1fr;align-items:center;gap:10px;margin:7px 0;font-size:14px}
+.rail{position:relative;background:#22474d;height:38px;border-radius:5px}
+.bar{position:absolute;top:0;height:100%;display:grid;place-items:center;overflow:hidden;white-space:nowrap;background:#a3d2ff;color:#102f35;border-radius:4px;font-weight:650;font-size:13px}
+#signs .bar{background:#8de4c7}#signs .bar.fast{background:#ffd084}
+.ticks{display:flex;justify-content:space-between;font-size:12px;color:#c4d8db}.band{margin:0 0 0 115px;position:relative;height:0}
+#cursor{position:absolute;height:102px;width:2px;bottom:-7px;background:white;box-shadow:0 0 0 1px #10343a;pointer-events:none}
+input{margin:4px 0;width:100%;accent-color:#ffd084;cursor:ew-resize}
+#moment{min-height:1.6em;font-variant-numeric:tabular-nums;color:#fff;margin:10px 0 0}.metrics{margin-top:18px;padding-top:17px;border-top:1px solid #477075;justify-content:flex-start;gap:6%}
+.metrics div{display:grid;margin-bottom:10px}.metrics b{font-size:26px;font-variant-numeric:tabular-nums}.metrics small{font-size:14px}
+#insight{color:#d3ebe8}.section{margin-top:38px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:18px 0 28px}
+.card{background:white;border:1px solid #d5e1dd;border-radius:14px;padding:22px}
+.card b{font-size:34px;letter-spacing:-1px;display:block}.card p{font-size:15px}
+li{margin:.6em 0}li::marker{color:#00776b;font-weight:bold}a{color:#12625e;text-underline-offset:3px}
+footer{border-top:1px solid #c6d3ce;margin-top:32px;font-size:14px}
+@media(max-width:760px){.hero,.grid{grid-template-columns:1fr;gap:16px}.hero{padding:25px 0}.track{grid-template-columns:1fr;gap:4px}.band{margin:0}#cursor{height:127px}.ticks{font-size:11px}.bar{font-size:0}button{padding:8px 10px}.metrics b{font-size:22px}.grid{gap:10px}.card{padding:16px}}
+@media print{body{background:white;font-size:13px}*{print-color-adjust:exact}.tabs,input,footer{display:none}.panel,.card,.section{break-inside:avoid}.hero{padding:15px 0}h1{font-size:38px}.section{margin-top:20px}}
+h1{text-wrap:balance}.bar{container-type:inline-size}
+.bar span{white-space:nowrap}
+@container (max-width:50px){.bar span.long{display:none}}
+@container (max-width:26px){.bar span{display:none}}
+@media(max-width:760px){.bar{font-size:12px}}
+</style>
+<header><strong class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>SignSaathi</strong><small>Windows pilot · 18 Dec 2026</small></header>
+<main>
+<div class="hero"><div><div class="eyebrow">Product proposal &nbsp; / &nbsp; Indian Sign Language</div>
+<h1>Give every sign time to finish.</h1>
+<p>Watch a lesson with an ISL avatar, replay the phrase you just saw and pick up where you left off. Start with one reviewed lesson that works offline.</p></div>
+<aside class="ask"><div class="eyebrow">Pilot request</div><h3>One lesson. One reviewer. One everyday laptop.</h3><p>Use them to test comprehension, motion and playback before expanding the library.</p></aside></div>
+<section class="panel" aria-labelledby="timing">
+<div class="title"><div><div class="eyebrow">Interactive timing study · 11 seconds</div><h2 id="timing">How a pause lets the signer catch up</h2></div>
+<div class="tabs" role="group" aria-label="Compare existing Python schedules"><button id="lesson" aria-pressed="true">Lesson · 1.5×</button><button id="exact" aria-pressed="false">Exact sync · 2.5×</button></div></div>
+<p class="context">Three rapid cues, a six-second pause, then one more cue. Switch planners or drag the playhead. The bars show planned caption intervals and the central movement of each sign.</p>
+<div class="track"><span>Captions</span><div class="rail" id="cues"></div></div>
+<div class="track"><span>Sign cores</span><div class="rail" id="signs"></div></div>
+<div class="band"><div id="cursor"></div></div>
+<div class="track"><label for="time">Inspect time</label><div><input id="time" type="range" min="0" max="11" step=".01" value="5.3"><div class="ticks" aria-hidden="true"></div></div></div>
+<p id="moment"></p>
+<div class="metrics" aria-live="polite"><div><small>Planned signs</small><b id="count"></b></div><div><small>Peak sign rate</small><b id="peak"></b></div><div><small>Third cue delay</small><b id="third"></b></div><div><small>Fourth cue delay</small><b id="fourth"></b></div></div>
+<p id="insight"></p>
+<small>Simulation from two existing Python planners using synthetic cues and real dictionary timings. Delay includes the starting offset. No live playback, translation accuracy or learner results are claimed.</small>
+</section>
+<section class="section"><h2>What the project can draw on today</h2>
+<div class="grid">
+<div class="card"><div class="tag">Live editor inventory</div><b>255</b><h3>Mapped sign animations</h3><p>All letters and digits are mapped. The fifth demo sentence still lacks a direct sign for “my”. Make that the first spelling and review test.</p></div>
+<div class="card"><div class="tag">Content readiness</div><b>69 / 318</b><h3>Chosen clips absent</h3><p>Seven of these use a different local recording at runtime. The sign assets were untracked at inspection. First prove a second machine can open the approved set.</p></div>
+<div class="card"><div class="tag">Product boundary</div><b>2 tracks</b><h3>English and reviewed gloss</h3><p>The current parser expects a prepared gloss line. Build a review workflow for ordinary subtitles and label uncertain translations clearly.</p></div>
+</div></section>
+<section class="section"><div class="eyebrow">Proposed manager walkthrough</div><h2>What the first build should prove</h2>
+<ol><li><strong>Open offline.</strong> Start a reviewed lesson from an installed Windows build with no editor or account.</li>
+<li><strong>Watch muted.</strong> Check a change in meaning, a fingerspelled name and a two-handed contact with a fluent signer.</li>
+<li><strong>Replay what was signed.</strong> Seek during a burst, repeat the phrase and resume without stale gestures.</li>
+<li><strong>Show the limits.</strong> Demonstrate a missing sign, the real frame times on the test laptop and a clearly labeled prepared fallback.</li></ol>
+<p>Next, test an embedded YouTube lesson with a permitted caption source. Broader automatic translation needs separate evaluation.</p></section>
+</main>
+<footer><a href="plans/00_master_plan_2026-12-18.md">Master plan</a><a href="Audit.md">Evidence and limitations</a><a href="diagnostics/clock.expected.json">Timing data</a><span>Planning review · No external services</span></footer>
+<script>
+const reference={"lesson":{"onsets":[0.25,1.25,3.066,0.25],"signs":[["hello",0.25,1.294,1.5,0],["teacher",1.374,2.13,1.5,0],["i'm",2.25,2.75,1.5,1],["not",2.83,3.563,1.5,1],["a",3.643,4.232,1.5,1],["student",4.312,4.946,1.5,1],["thank",5.066,6.053,1.35,2],["you",6.142,6.648,1.35,2],["hello",9.25,10.817,1,3]],"skipped":[],"dropped":[]},"exact":{"onsets":[0,0.248,0.985,0],"signs":[["hello",0,0.627,2.5,0],["teacher",0.675,1.128,2.5,0],["i'm",1.248,1.548,2.5,1],["not",1.596,2.036,2.5,1],["a",2.084,2.437,2.5,1],["student",2.485,2.865,2.5,1],["thank",2.985,4.319,1,2],["you",4.439,5.122,1,2],["hello",9,10.567,1,3]],"skipped":[],"dropped":[]}};
+const cues=[["1",0,.9,"Hello, teacher."],["2",1,1.9,"I'm not a student."],["3",2,3,"Thank you."],["4",9,11,"Hello."]];
+const el=id=>document.getElementById(id);
+let mode="lesson";
+function bars(id,rows){
+ const rail=el(id);rail.replaceChildren();
+ rows.forEach(([key,a,b,r])=>{
+ const bar=document.createElement("span");
+ bar.className="bar"+(r>1.5?" fast":"");
+ bar.style.left=(100*a/11)+"%";bar.style.width=(100*(b-a)/11)+"%";
+ const label=document.createElement("span");label.textContent=key;
+ if(key.length>4)label.className="long";
+ bar.append(label);bar.title=(id==="cues"?r:key+" · "+r+"×")+" ("+a+"–"+b+" s)";
+ bar.setAttribute("aria-label",bar.title);rail.append(bar);
+ });
+}
+function inspect(){
+ const t=Number(el("time").value),active=([,a,b])=>t>=a&&t<b;
+ const cue=cues.find(active),sign=reference[mode].signs.find(active);
+ el("cursor").style.left=(t*100/11)+"%";
+ el("moment").textContent=t.toFixed(2)+" s   ·   "+(cue?cue[3]:"Caption gap")+"   ·   "+(sign?"Signing “"+sign[0]+"” from cue "+(sign[4]+1)+" at "+sign[3]+"×":"Between sign cores");
+ el("time").setAttribute("aria-valuetext",el("moment").textContent);
+}
+function draw(name){
+ mode=name;
+ const {signs,onsets}=reference[mode];
+ for(const id of ["lesson","exact"])el(id).setAttribute("aria-pressed",String(id===mode));
+ bars("signs",signs);inspect();
+ el("count").textContent=signs.length;
+ el("peak").textContent=Math.max(...signs.map(s=>s[3]))+"×";
+ el("third").textContent=onsets[2].toFixed(3)+" s";
+ el("fourth").textContent=onsets[3].toFixed(3)+" s";
+ el("insight").textContent=name==="lesson"?"The third cue trails speech, then the signer returns to the intended quarter-second delay. Test this gentler pace first.":"The faster schedule reduces the third cue’s delay. Amber bars exceed 1.5×. Ask fluent signers whether those signs remain clear.";
+}
+for(let i=0;i<=11;i++){let label=document.createElement("span");label.textContent=i+"s";document.querySelector(".ticks").append(label)}
+for(const id of ["lesson","exact"])el(id).onclick=()=>draw(id);
+el("time").oninput=inspect;bars("cues",cues);draw("lesson");
+</script>
+</html>
