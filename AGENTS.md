@@ -2,6 +2,8 @@
 
 Read [README](README.md), [master plan](Docs/plans/00_master_plan_2026-12-18.md), [audit](Docs/Audit.md) and the selected workstream before editing. The master gate ledger is the current queue. The original first task is **F1**, a read-only project doctor. Recheck the actual branch, files and completed gates before choosing work. The 2026-12-18 delivery was planning and diagnostics only.
 
+**Owner clarification, 18 December 2026** — Build one reliable offline lesson first. The interpreter wrote the ISL gloss manually. Preserve that source and its order. There is no converter to locate or integrate. Keep automatic conversion, YouTube and lower-end hardware trials out of the first demonstration.
+
 ## Operating agreement
 
 - Follow the current owner's task and approvals. Work from the active project root. Never copy a historical user's paths, recreate an old clone, rename the 5_7 module or reactivate EngineWire merely because older notes describe it. Use UE 5.9 and built-in MCP here.

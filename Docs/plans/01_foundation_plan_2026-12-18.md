@@ -1,6 +1,6 @@
 # 01 · Make the project reproducible
 
-**Owner** — repository maintainer with the animation owner. **Entry** — current checkout and read access to editor and Git. **Exit G1** — the same small approved lesson resolves on two independent installations. Covers A1, A3, A9 and A17. [Sequence and gates](00_master_plan_2026-12-18.md).
+**Owner** — repository maintainer with the animation owner. **Entry** — current checkout and read access to editor and Git. **Exit G1** — the same small approved lesson resolves in the working checkout and a clean clone. Both can run on the development PC. Covers A1, A3, A9 and A17. [Sequence and gates](00_master_plan_2026-12-18.md).
 
 ## F1 · Reconcile before changing content
 
@@ -30,7 +30,7 @@ Build a generated player manifest from `sign_index.json` plus an explicit review
 ## F3 · Shared working loop
 
 1. On the next offline setup window, close the editor before switching branches, pulling or replacing assets. Check the effective remote and team agreement. Run LFS setup with native exit-code checks. Verify the local override is ignored and loaded in this revision. For an older checkout without the override, use local environment paths or wait for the workflow change. Never rewrite the shared config for one machine.
-2. Open a cold clone with the approved pack on a second PC. Check a neutral stance and a known sign visibly before batch processing. Check the live map against the doctor. Record results including any compiler warnings with project impact. Intentionally withhold a required clip in a disposable copy and verify the exact finding.
+2. Open a clean clone with the approved pack on the development PC. Check a neutral stance and a known sign visibly before batch processing. Check the live map against the doctor. Record results including any compiler warnings with project impact. Intentionally withhold a required clip in a disposable copy and verify the exact finding. Repeat on other hardware during the later pilot.
 3. Give each job a run ID, inputs and dependency hashes. Cache on SRT, media identity, planner, policy, manifest, rig, avatar, bake settings, engine version and output integrity. A changed caption or updated glove take must invalidate its downstream plans and renders. Reuse validated outputs only.
 4. CI on every text change runs the stock Python check, documentation links, schema/fixture validation and detection of machine paths or leaked local files. A designated Windows runner performs editor validation and clean cook on demand. Pin prerequisites, avoid printing private inputs and scope LFS downloads to the job.
 

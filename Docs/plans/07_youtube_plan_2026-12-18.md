@@ -1,6 +1,6 @@
 # 07 · Bring YouTube into the desktop app
 
-**Owner** — media integration engineer with a content owner. **Entry** — small feasibility test after the media clock contract is defined. Production integration follows [local playback](04_desktop_plan_2026-12-18.md). **Exit G5** — one explicitly supported online flow or a documented no-go. Covers A16. Keep the browser extension and Pixel Streaming out of this milestone.
+**Owner** — media integration engineer with a content owner. **Entry** — after the first successful [offline lesson demonstration](04_desktop_plan_2026-12-18.md). **Exit G5** — one explicitly supported online flow or a documented no-go. Covers A16. Keep the browser extension and Pixel Streaming out of this milestone.
 
 ## Y1 · Split the problem
 

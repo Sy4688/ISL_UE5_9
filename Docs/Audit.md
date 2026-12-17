@@ -1,6 +1,6 @@
 # SignSaathi project audit · 18 December 2026
 
-**Decision for the first build** — demonstrate one reviewed lesson on a clean Windows laptop. Preserve meaning during a burst of speech, recover in the pause, then let the learner replay one phrase. Making that repeatable would resolve bigger risks than adding another avatar or another transport.
+**Owner-confirmed first build** — demonstrate one reliable offline lesson on the development PC using the interpreter's manually prepared ISL gloss. Preserve meaning during a burst of speech, recover in the pause, then let the learner replay one phrase. Lower-end device testing follows later.
 
 [Master plan](plans/00_master_plan_2026-12-18.md) · [Interactive brief](Brief.html) · [How to reproduce](#repeat-the-audit)
 
@@ -8,7 +8,7 @@
 
 Base `8a419aa` on `shared-workflow` plus existing local work, UE `5.9.0-61469031`, Windows. I inspected the active editor through MCP, the controller's actual bindings and duration function, the asset registry, source, project settings, tools, history and local path availability. I ran both standalone Python schedulers against four invented bilingual blocks. The editor inventory describes this working tree. Git availability describes this commit. Neither is a cooked-build inventory.
 
-I did **not** run a cook, PIE playback, GPU benchmark, visual clipping evaluation, translation evaluation or learner study. The external extension, lesson corpus, source recordings and a deployable English-to-gloss service were not part of the inspected tracked tree. This report cannot establish their quality or whether a separate service still exists. The screen and timing examples are engineering fixtures, not ISL recommendations.
+I did **not** run a cook, PIE playback, GPU benchmark, visual clipping evaluation, translation evaluation or learner study. The external extension, lesson corpus and source recordings were outside the inspected tracked tree. The owner confirmed that no English-to-gloss converter exists. The screen and timing examples are engineering fixtures, not ISL recommendations.
 
 | Layer | Evidence and implications |
 |---|---|
@@ -41,7 +41,7 @@ P0 blocks a truthful signing demo. P1 blocks a dependable pilot. P2 improves mai
 | ID | Priority and evidence | Likely failure and required change | Plan |
 |---|---|---|---|
 | A1 | P0 · local Git and registry counts above | A new clone can open without essential rest and sign assets. Publish a reviewed, reproducible subset and verify from scratch. | 01 |
-| A2 | P0 · `ISLSubtitles.cpp::ParseSrt` and `isl_schedule.read_srt` both take the last text line. `ToSignNames` resolves clips. The old handoff describes a retired translator. | Ordinary wrapped English can lose text or be presented as ISL. Require an explicit format, retain source and review gloss. | 02 |
+| A2 | P0 · `ISLSubtitles.cpp::ParseSrt` and `isl_schedule.read_srt` both take the last text line. `ToSignNames` resolves clips. The interpreter supplies the gloss manually. | Ordinary wrapped English can lose text or be presented as ISL. Require an explicit format, retain source and review gloss. | 02 |
 | A3 | P0 · `ISLController.cpp::QueueSign`, `GetSignIndexMarks`, `isl_signs.marks` | Index membership can promise an absent variant. C++ trusts marks, caches once even on read failure, and examines the first segment. Make a versioned release manifest and reject invalid inputs. | 01, 02 |
 | A4 | P0 · `ISLSubtitles.h`, `StartNextSign` and two Python planners | Three policies. The controller allows 3× and adds 10% per waiting sign. Its cap uses the larger of requested and configured rate. A caller can request above 3×. Preserve one bounded policy through actual playback. | 03 |
 | A5 | P0 · `GetTestVideoTime`, `UpdateSubtitleTest`, `StopSigning` | Elapsed world time cannot follow buffering, pause, rate or seek. Stop clears pending entries only. Completion checks an empty queue without checking the active sign. Replace with an explicit session and final hold. | 03, 04 |

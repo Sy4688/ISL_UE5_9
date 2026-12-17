@@ -1,6 +1,6 @@
 # 06 · Make the smallest supported PC a measured decision
 
-**Owner** — rendering and packaging engineer. **Entry** — start measurements with existing footage, repeat with [the real player](04_desktop_plan_2026-12-18.md) and [reviewed signs](05_motion_plan_2026-12-18.md). **Exit G4b** — publish only tested capabilities. Covers A11, A12 and A14.
+**Owner** — rendering and packaging engineer. **Entry** — after the first offline lesson works on the development PC, repeat it with [the real player](04_desktop_plan_2026-12-18.md) and [reviewed signs](05_motion_plan_2026-12-18.md) on representative devices. Hardware access is deferred. **Exit G4b** — publish only tested capabilities. Covers A11, A12 and A14.
 
 ## P1 · Test matrix and proposed budgets
 

@@ -4,6 +4,8 @@ A Windows desktop project for learning from video lessons with an Indian Sign La
 
 **Start here** · [Master plan and next task](Docs/plans/00_master_plan_2026-12-18.md) · [Manager brief](Docs/Brief.html) · [Project audit](Docs/Audit.md) · [Agent handoff](AGENTS.md)
 
+**First milestone** — Make one offline Windows lesson reliable using the interpreter's manually prepared ISL gloss. No English-to-gloss conversion logic exists yet. The software matches the supplied gloss to signs and plans their timing. Lower-end PC testing follows the working lesson.
+
 Download or open `Docs/Brief.html` locally in a browser for the interactive timing comparison. It is self-contained. This repository currently contains the Unreal project, editor tools, a demo and the implementation plan. A general desktop video player, automatic English-to-ISL translation and tested minimum PC specifications are future deliverables.
 
 ## What exists
@@ -49,4 +51,4 @@ The probe prints local clip availability and exercises both Python schedules wit
 | YouTube | [Supported online flow](Docs/plans/07_youtube_plan_2026-12-18.md). Video access and authorized timed text are separate dependencies. |
 | Prior research | [Historical handover](CLAUDE.md) and [project history](CLAUDE_paul_history.md). Older machine paths, versions, plugin setup, branch names, counts and job lists are historical. |
 
-For testing, the most useful contributions are a permitted short video with aligned English and gloss, an ISL reviewer, lower-end Windows machine specifications, and representative good and bad FBXs with timecodes. See [the acceptance tasks](Docs/plans/08_release_plan_2026-12-18.md). Keep private materials outside Git.
+For the first demo, use a permitted local video and the interpreter's matching gloss, with English caption times where available. The [language plan](Docs/plans/02_language_plan_2026-12-18.md) covers alignment and approval. Machine specifications and broader [acceptance tests](Docs/plans/08_release_plan_2026-12-18.md) can wait until the laptop pilot. Keep private materials outside Git.
