@@ -1,4 +1,10 @@
-# SignSaathi: complete handover for Claude (use this as your CLAUDE.md)
+# SignSaathi · desktop handoff for Claude
+
+**Start here · 2026-12-18.** Read [README.md](README.md), [AGENTS.md](AGENTS.md), the [desktop master plan](Docs/plans/00_master_plan_2026-12-18.md) and [audit](Docs/Audit.md). Use the current owner's request and the gate ledger for the next job. The desktop direction prioritizes reviewed lessons, a media clock, readable signing and lower-end Windows testing. Pixel Streaming and the extension are deferred.
+
+The original transfer instructions below are historical. Do not overwrite this file, repeat the old migration or assume the named PC, Git branch, assets, dataset, translator or benchmarks match this checkout. Keep the domain rules and refer to the [5.9 trainer recipe](PIPELINE_UE5_9.md) for prior work.
+
+## Original handover
 
 > **To the Claude reading this.** This file was written on 2026-12-01 by the Claude that has worked on this project since October 2026, on Paul's PC. Paul wants the project recreated **1:1** on your machine: the same project, the same scene, every fix, the same working rules. Your Claude Code also has an Unreal MCP server. Do this:
 >

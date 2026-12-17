@@ -1,4 +1,6 @@
-# SignSaathi: handover
+# SignSaathi · original December handover
+
+**Start with the [current README](README.md) and [desktop master plan](Docs/plans/00_master_plan_2026-12-18.md).** This file records the original UE 5.7 transfer. The old installation instructions, bundled dataset assumptions, EngineWire setup, Git details and first assignment below are historical. The current project uses UE 5.9.
 
 SignSaathi turns YouTube English-grammar lessons into Indian Sign Language: a MetaHuman avatar (Vivian) in Unreal signs each word of the lesson's ISL gloss. Paul Andrew S and Tarun R built it as their final-year project at SSN College of Engineering; this folder hands it over so you can carry on from where Paul stopped (1 Dec 2026).
 
