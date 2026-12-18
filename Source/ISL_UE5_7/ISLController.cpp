@@ -23,6 +23,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/FileManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/FileHelper.h"
@@ -414,6 +415,13 @@ void AISLController::ExportSignDurations()
 bool AISLController::PlaySubtitleFile(const FString& FilePath, float StartSeconds)
 {
 	const FString Path = FilePath.IsEmpty() ? TestSubtitleFile.FilePath : FilePath;
+	const bool bDraft = Path.EndsWith(TEXT(".json"));
+	const int64 Size = IFileManager::Get().FileSize(*Path);
+	if (Size <= 0 || Size > (bDraft ? 32 : 4) * 1024 * 1024)
+	{
+		UE_LOG(LogISL, Warning, TEXT("%s: missing, empty or oversized subtitle input."), *GetName());
+		return false;
+	}
 	FString Content;
 	if (!FFileHelper::LoadFileToString(Content, *Path))
 	{
@@ -421,6 +429,30 @@ bool AISLController::PlaySubtitleFile(const FString& FilePath, float StartSecond
 		return false;
 	}
 
+	if (bDraft)
+	{
+#if !UE_BUILD_SHIPPING
+		TArray<FISLSubtitle> Subtitles;
+		TArray<FISLScheduledSign> Schedule;
+		const auto MatchesClip = [this](const FString& Key, const FString& Package)
+		{
+			UAnimMontage* Montage = FindSignMontage(Key);
+			if (!Montage || Montage->SlotAnimTracks.Num() != 1)
+			{
+				return false;
+			}
+			const auto& Segments = Montage->SlotAnimTracks[0].AnimTrack.AnimSegments;
+			const UAnimSequenceBase* Clip = Segments.Num() == 1 ? Segments[0].GetAnimReference() : nullptr;
+			return Clip && Clip->GetPackage()->GetName() == Package && GetSignDuration(Key) > 0.f;
+		};
+		if (ISLSubtitles::ReadDraft(Content, MatchesClip, Subtitles, Schedule))
+		{
+			return StartSignSchedule(MoveTemp(Subtitles), MoveTemp(Schedule), StartSeconds, Path);
+		}
+#endif
+		UE_LOG(LogISL, Warning, TEXT("%s: cannot preview this draft. Check the review status and regenerate with the editor snapshot."), *GetName());
+		return false;
+	}
 	return StartSubtitleTest(ISLSubtitles::ParseSrt(Content), StartSeconds, Path);
 }
 
@@ -442,17 +474,19 @@ void AISLController::PlayTestSentences(float Speed)
 			continue;
 		}
 
-		float TotalDuration = 0.f;
-		for (const FString& Word : Subtitle.Words)
+		const auto Names = ISLSubtitles::ToSignNames(Subtitle.Words,
+			[this](const FString& Key) { return GetSignDuration(Key); });
+		if (Names.IsEmpty())
 		{
-			const float Duration = GetSignDuration(ISLSubtitles::ToSignName(Word));
-			if (Duration <= 0.f)
-			{
-				UE_LOG(LogISL, Warning, TEXT("%s: test sentence word '%s' has no montage that moves."), *GetName(), *Word);
-			}
-			TotalDuration += Duration > 0.f ? Duration : 1.f;
+			UE_LOG(LogISL, Warning, TEXT("%s: cannot fully sign test sentence %d."), *GetName(), Subtitles.Num() / 2 + 1);
+			return;
 		}
-		const float SignedDuration = FMath::Max(TotalDuration - (Subtitle.Words.Num() - 1) * ISLSubtitles::BlendTime, 0.1f) / Speed;
+		float TotalDuration = 0.f;
+		for (const FString& Name : Names)
+		{
+			TotalDuration += GetSignDuration(Name);
+		}
+		const float SignedDuration = FMath::Max(TotalDuration - (Names.Num() - 1) * ISLSubtitles::BlendTime, 0.1f) / Speed;
 
 		Subtitle.Start = Time;
 		Subtitle.End = Time + SignedDuration;
@@ -468,25 +502,27 @@ void AISLController::PlayTestSentences(float Speed)
 
 bool AISLController::StartSubtitleTest(TArray<FISLSubtitle>&& Subtitles, float StartSeconds, const FString& Source)
 {
-	TestSubtitles = MoveTemp(Subtitles);
-	TestSchedule = ISLSubtitles::Schedule(TestSubtitles, [this](const FString& SignName) { return GetSignDuration(SignName); });
-	if (TestSchedule.IsEmpty())
+	auto Schedule = ISLSubtitles::Schedule(Subtitles, [this](const FString& SignName) { return GetSignDuration(SignName); });
+	return StartSignSchedule(MoveTemp(Subtitles), MoveTemp(Schedule), StartSeconds, Source);
+}
+
+bool AISLController::StartSignSchedule(TArray<FISLSubtitle>&& Subtitles, TArray<FISLScheduledSign>&& Schedule,
+	float StartSeconds, const FString& Source)
+{
+	const int32 Next = Schedule.IndexOfByPredicate([StartSeconds](const FISLScheduledSign& Sign) { return Sign.SendTime >= StartSeconds; });
+	if (Next == INDEX_NONE || StartSeconds < 0.f || !FMath::IsFinite(StartSeconds) || Subtitles.IsEmpty())
 	{
-		UE_LOG(LogISL, Warning, TEXT("%s: %s has no subtitles to sign."), *GetName(), *Source);
+		UE_LOG(LogISL, Warning, TEXT("%s: cannot resolve a complete sign schedule for %s at %.1f."), *GetName(), *Source, StartSeconds);
 		return false;
 	}
 
-	int32 NumUnknown = 0;
-	for (const FISLScheduledSign& Sign : TestSchedule)
-	{
-		NumUnknown += GetSignDuration(Sign.SignName) > 0.f ? 0 : 1;
-	}
-	UE_LOG(LogISL, Log, TEXT("%s: playing %s from %.1f s: %d subtitles, %d signs (%d without a montage that moves)."),
-		*GetName(), *Source, StartSeconds, TestSubtitles.Num(), TestSchedule.Num(), NumUnknown);
-
+	UE_LOG(LogISL, Log, TEXT("%s: playing %s from %.1f s: %d subtitles, %d signs."),
+		*GetName(), *Source, StartSeconds, Subtitles.Num(), Schedule.Num());
 	StopSigning();
 	ResetWaitStats();
-	TestNextSign = TestSchedule.IndexOfByPredicate([StartSeconds](const FISLScheduledSign& Sign) { return Sign.SendTime >= StartSeconds; });
+	TestSubtitles = MoveTemp(Subtitles);
+	TestSchedule = MoveTemp(Schedule);
+	TestNextSign = Next;
 	TestStartWorldTime = GetWorld()->GetTimeSeconds();
 	TestStartSeconds = StartSeconds;
 	bTestRunning = TestNextSign != INDEX_NONE;
@@ -653,15 +689,35 @@ void AISLController::UpdateSubtitleTest()
 	}
 
 	const double VideoTime = GetTestVideoTime();
+	const bool bPrepared = TestSchedule[0].bPrepared;
 	while (TestSchedule.IsValidIndex(TestNextSign) && TestSchedule[TestNextSign].SendTime <= VideoTime)
 	{
-		// The same message the extension sends, through the same handler as Pixel Streaming input.
+		// Keep overdue draft events in the schedule. Only one may wait for handover, so the
+		// legacy backlog multiplier and queue limit never re-time or drop prepared events.
+		if (bPrepared && !SignQueue.IsEmpty())
+		{
+			break;
+		}
 		const FISLScheduledSign& Sign = TestSchedule[TestNextSign++];
-		OnMessageReceived(FString::Printf(TEXT("{\"animation\":\"%s\",\"speed\":%s}"), *Sign.SignName, *FString::SanitizeFloat(Sign.Speed)));
+		if (bPrepared)
+		{
+			if (!(GetSignDuration(Sign.SignName) > 0.f) || !QueueSign(Sign.SignName, Sign.Speed))
+			{
+				UE_LOG(LogISL, Warning, TEXT("%s: draft lost the sign '%s'."), *GetName(), *Sign.SignName);
+				StopSubtitleFile();
+				return;
+			}
+		}
+		else
+		{
+			// Legacy simulation follows the Pixel Streaming handler.
+			OnMessageReceived(FString::Printf(TEXT("{\"animation\":\"%s\",\"speed\":%s}"), *Sign.SignName, *FString::SanitizeFloat(Sign.Speed)));
+		}
 	}
 
 	const double VideoEnd = TestSubtitles.Last().End;
-	if (!TestSchedule.IsValidIndex(TestNextSign) && SignQueue.IsEmpty() && VideoTime >= VideoEnd)
+	if (!TestSchedule.IsValidIndex(TestNextSign) && SignQueue.IsEmpty() && VideoTime >= VideoEnd
+		&& (!bPrepared || !IsSigning()))
 	{
 		bTestRunning = false;
 		const FString Summary = FString::Printf(TEXT("Subtitle test finished. %s"), *DescribeWaitStats());

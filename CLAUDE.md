@@ -22,7 +22,7 @@ The original transfer instructions below are historical. Do not overwrite this f
 ## Contents
 
 1. What SignSaathi is, who you're working with
-2. Working rules (non-negotiable)
+2. Working rules (non-negotiable); 2.1 working together in one repo
 3. Replicate and verify (setup checklist, then every item with Paul's exact values)
 4. Every fix applied to Vivian and the animation
 5. The pipelines (Rokoko full takes, word-by-word signing, demo videos)
@@ -87,9 +87,21 @@ Paul's preferences still apply until she says otherwise:
    - At most **1.5×** speed. Falling behind the lesson is fine; it catches up in the pauses, and the avatar may finish after the lesson (its last frame holds).
    - A fingerspelled word of more than 3 letters is spelled in full twice per lesson, then by its first letter.
    - **Ask before any rule that drops, merges or speeds up words.**
-4. **Big jobs: plan first, then execute.** Write the plan to a file, then execute it (Paul used a planning model plus an Opus xhigh subagent to save usage limits; ask the new owner whether she wants the same). Review at checkpoints.
+4. **Big jobs: plan first, then execute.** Write the plan to a file (`Docs/plans/<job>_plan_<date>.md`, tracked in git so the other person can see it), then execute it (Paul used a planning model plus an Opus xhigh subagent to save usage limits; ask the new owner whether she wants the same). Review at checkpoints.
 
 Also: ask before committing; explain Unreal choices plainly.
+
+### 2.1 Working together (two people, one repo)
+
+Saranya and a collaborator share `github.com/Sy4688/ISL_UE5_9` (`main`). Git + Git LFS; both PCs work the same way:
+
+- **Once per clone:** `powershell -ExecutionPolicy Bypass -File Tools\Setup-Clone.ps1` (editor closed). It installs the LFS hooks, sets `lfs.locksverify true` and `lfs.setlockablereadonly false`, writes `Config/SignSaathiPaths.local.json` and pulls the LFS files.
+- **Paths:** each PC's own paths go in `Config/SignSaathiPaths.local.json` (ignored by git; it overrides the shared `Config/SignSaathiPaths.json`). Don't put one person's paths in the shared file.
+- **Editor closed for git:** close Unreal before `git pull`, `git switch` or copying assets in; pull before opening it. Assets that change under an open editor load half-updated (2026-12-17: `A_ISL_Rest` arrived after ABP_ISL had loaded, so ABP_ISL failed to compile and a render showed the bind pose until the editor was restarted). If the editor must stay open (Claude runs inside it), stop and ask the user to restart it after the pull.
+- **Lock before you edit:** `.uasset`/`.umap` are binary and can't be merged, so they are `lockable`. Before changing a shared asset (`Main`, `ABP_ISL`, `BP_ISLController`, widgets, rigs, `A_ISL_Rest`, clips), run `git lfs lock "<path>"` in a terminal (UE 5.9's built-in Git revision-control plugin has no Check Out/lock, so locking is command-line only; Claude can do it). `git lfs locks` lists locks; `git lfs unlock "<path>"` after the change is merged. A push that changes a file the other person has locked is refused. New assets (a new take's folder) don't need a lock.
+- **Branches:** work on a branch (`<name>/<job>`), open a pull request into `main`, and the other person checks it. Commit only files you changed (Unreal edits `.vsconfig` by itself; leave it). **Ask before every commit and push.**
+- **What goes in git:** code, config, docs, plans, and the assets a fresh clone needs to open and run (`Content/Signs`: `A_ISL_Rest`, `Rig/`, `Source/SK_Trainer*`, `Clips/`, `Montages/`, and accepted per-take folders such as `MocapA/`). Not: renders and PNG frames (`Saved/`), the raw `A_<Name>_Src` dictionary imports and baked lesson folders `Video2..25` (re-bakeable, ~10 GB), test re-runs. Check the repo owner's GitHub LFS storage and bandwidth before adding big folders; every clone downloads all LFS files.
+- **Memories don't travel:** each PC's Claude has its own memory. Shared rules belong in this file or `PIPELINE_UE5_9.md`, not only in memory.
 
 ---
 
@@ -114,7 +126,7 @@ Also **not** transferred (gone from Paul's Downloads by 2026-12-01): the 300 tra
 3. **ffmpeg** (Paul's: `C:\ffmpeg\ffmpeg.exe`; on PATH also works).
 4. **Plugins** in the `.uproject` from Fab: `BlueprintScreenshotTool`, `GraphPrinter`. Install them, or let Unreal disable them (the project doesn't use them).
 5. **First launch** pip-installs numpy/scipy for the Python tools (PythonFoundationPackages); it needs internet. Shaders compile for a while.
-6. **`Config/SignSaathiPaths.json`** (read by `Content/Python/signsaathi_paths.py`). Fix it first:
+6. **`Config/SignSaathiPaths.json`** (read by `Content/Python/signsaathi_paths.py`). This PC's own values go in `Config/SignSaathiPaths.local.json` (same keys, ignored by git, read on top; see 2.1), not in the shared file. The shared file:
    ```json
    {
      "dataset": "Dataset",

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>{{TITLE}} · SignSaathi</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1400px;padding:0 clamp(16px,4vw,64px) 72px;color:#172d37;background:#f5f6f2;font:16px/1.5 system-ui,sans-serif}
+header,nav{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header{padding:24px 0;border-bottom:1px solid #ccd6d5;color:#26534d;justify-content:space-between}
+header strong{font-size:21px;letter-spacing:-.6px}
+h1{font-size:clamp(26px,3.4vw,46px);line-height:1.2;letter-spacing:-.04em;margin:30px 0 12px}
+p{font-variant-numeric:tabular-nums;font-weight:550}
+article{display:grid;grid-template-columns:1fr 1.25fr 1.25fr 1.8fr;gap:24px;padding:20px;border-bottom:1px solid #d8e1de;background:white;overflow-wrap:anywhere}
+article:first-of-type{border-radius:12px 12px 0 0}
+article[hidden]{display:none}
+article[data-flag="1"]{border-left:4px solid #bc6405;padding-left:16px}
+small{display:block;color:#51666a;font-size:13px;margin-bottom:5px}
+.copy{white-space:pre-wrap}
+b{color:#95321b;font-size:14px}
+a,summary{color:#125f61;font-weight:bold;cursor:pointer}
+nav{position:sticky;top:0;background:#f5f6f2;padding:16px 0;border-bottom:1px solid #b8ccc8}
+input{font:inherit;accent-color:#116e65}
+input[type=search]{border:1px solid #738e89;background:white;border-radius:9px;padding:10px 14px;max-width:100%;width:360px}
+output{margin-left:auto;font-variant-numeric:tabular-nums}
+details{margin-top:14px;overflow-wrap:anywhere}
+summary{margin-bottom:6px}
+.token{display:inline-block;max-width:100%;font-size:14px;padding:3px 9px;border-radius:6px;margin:1px 4px 3px 0;background:#e2eafa;color:#254275}
+.direct{background:#e0f3e9;color:#145b45}
+.alias{background:#f1e9ff;color:#5a3287}
+.initial,.exempt{background:#fff1d6;color:#754009}
+.unresolved{background:#fde3dc;color:#842807}
+@media(max-width:860px){article{grid-template-columns:1fr 1fr;gap:14px}nav{position:static}}
+@media(max-width:500px){article{grid-template-columns:1fr}}
+</style>
+<header><strong>SignSaathi / Review</strong><span>Offline draft · ISL review pending</span></header>
+<main><h1>{{TITLE}}</h1>
+<nav aria-label="Review filters">
+<input id="search" type="search" aria-label="Search rows" placeholder="Search text, signs or cue number">
+<label><input id="flag" type="checkbox"> Flagged only</label>
+<output id="count" aria-live="polite"></output>
+</nav>
+{{CONTENT}}
+</main>
+<script>
+const query = document.querySelector('#search'), flag = document.querySelector('#flag');
+const rows = Array.from(document.querySelectorAll('article'), el => [el, el.textContent.toLowerCase()]);
+function filter() {
+  let visible = 0;
+  const term = query.value.toLowerCase().trim();
+  for (const [row, text] of rows) {
+    row.hidden = (flag.checked && row.dataset.flag !== '1') || !text.includes(term);
+    if (!row.hidden) visible++;
+  }
+  document.querySelector('#count').textContent = visible + ' of ' + rows.length;
+}
+query.addEventListener('input',filter);
+flag.addEventListener('change',filter);
+filter();
+</script>
+</html>

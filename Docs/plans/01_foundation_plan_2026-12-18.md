@@ -4,11 +4,21 @@
 
 ## F1 · Reconcile before changing content
 
-- [ ] Save the starting branch, base, staged and unstaged paths, Git LFS version and filtered inventory from [the audit](../Audit.md#repeat-the-audit). Read the open map and controller, avoid modifying it. Establish whether the pending shared workflow has landed. Review `Tools/Setup-Clone.ps1`, local JSON precedence, lockable attributes and ignore rules together. Do not absorb a collaborator's changes into a product commit.
-- [ ] Create a read-only doctor with separate results for **authoring**, **player source**, **selected lesson** and **release**. Give each result a stable finding ID, severity, scope, item ID, next action and exit code. A missing trainer directory can block reimport while leaving playback usable. Include `--json` for automation and a plain checklist for Saranya.
-- [ ] Check engine association and target versions, project root, free working space, LFS pointers and missing objects, active map, rest pose, correct Body animation class, slot, skeleton compatibility, expected camera and lighting, required packages, source IDs, index digest, resolved paths and FFmpeg/ffprobe for export. Report local file presence without exposing personal paths in a shared report. Never rewrite config during a check.
+- [x] Recorded the initial checkout and reviewed the local path, LFS and setup changes. See the F1 record below.
+- [x] Implemented [the read-only doctor](../../Tools/signsaathi_doctor.py) with separate scopes, actionable finding IDs, a checklist and JSON. See [commands](../../README.md#check-the-offline-lesson).
+- [x] Checked engine and build settings, storage, package headers, LFS cache, studio actor presence, Body animation binding, montage segments, slot and skeleton, index digest, source pairing, local tools and media metadata. Studio presence does not validate framing or illumination.
 - [ ] Establish who owns the 518 candidates. Produce a proposed list with size and dependencies, storage budget and usage approval. Include the rest pose and verified dependencies. Separate authoring rigs and accepted examples from required runtime files. Exclude reruns, raw takes, private videos, generated frames and personal JSON. Inspect references before assuming an excluded folder is optional.
 - [ ] Coordinate a reviewed LFS change or versioned private pack with checksums and documented retrieval. Record the pack revision in Git. A small release may still require all hard-referenced montages in the current map. Measure the cook before claiming that a smaller dictionary reduces download size. Only the owner can decide what to share.
+
+### F1 implementation record · 18 December 2026
+
+Baseline `shared-workflow` at `dc3adae` with Git LFS 3.3.0. No staged changes at entry. Existing local work in `.gitattributes`, `.gitignore`, `CLAUDE.md`, `Content/Python/signsaathi_paths.py` and `PIPELINE_UE5_9.md`, plus untracked setup script, plan index and sign assets, remains separate. The local loader honors per-PC paths, the effective filters mark shared assets lockable, and no cached locks were available. No remote lock state was inferred.
+
+Ran the CLI with a freshly exported UE 5.9 snapshot and the existing local index (SHA-256 begins `acf00e416f0b`). The hard dependency walk from Main found 835 project packages including the map. 511 sign dependencies were absent from HEAD, covering rest, 255 clips and 255 montages. The worktree has 518 untracked candidates totalling 846,578,798 bytes. Use JSON for individual sizes and roles. The remaining seven are two rig packages, two trainer packages and three example packages. This is an inventory, not approval to publish.
+
+The standalone Video7 excerpt produced 73 scheduled events, 16 mapped keys, zero skips or drops and 4.885 s of simulated tail. Full lessons failed the conservative preflight in all 24 cases. 23 have at least one unavailable or suspect required sign. Lesson 17 stops at the invalid cue check. The trainer source folder is also missing. The existing timing fixture and 14 unit tests passed. No asset changes or approval decisions were made.
+
+**Next** — review inventory ownership and retrieval with the team. The selected demo can proceed to the L1/L2 cue ledger independently. G1 remains open until a second checkout with approved assets is verified. Rollback of the diagnostic consists of removing its added CLI and tests, restoring the prior snapshot helper, and reverting its documentation and the SRT file-handle cleanup. No content migration is required.
 
 ## F2 · Give each playable variant one identity
 

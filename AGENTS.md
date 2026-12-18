@@ -1,6 +1,6 @@
 # SignSaathi handoff for Saranya and implementation agents
 
-Read [README](README.md), [master plan](Docs/plans/00_master_plan_2026-12-18.md), [audit](Docs/Audit.md) and the selected workstream before editing. The master gate ledger is the current queue. The original first task is **F1**, a read-only project doctor. Recheck the actual branch, files and completed gates before choosing work. The 2026-12-18 delivery was planning and diagnostics only.
+Read [README](README.md), [master plan](Docs/plans/00_master_plan_2026-12-18.md), [audit](Docs/Audit.md) and the selected workstream before editing. The master gate ledger is the current queue. Run the [F1 checker](README.md#check-the-offline-lesson) and [L1/L2 reviewer](README.md#review-a-lesson) before content changes. Drafts are private and unapproved. Preserve the four-cue fixture and the M-Y regression test. Recheck the actual branch, files and completed gates before choosing work.
 
 **Owner clarification, 18 December 2026** — Build one reliable offline lesson first. The interpreter wrote the ISL gloss manually. Preserve that source and its order. There is no converter to locate or integrate. Keep automatic conversion, YouTube and lower-end hardware trials out of the first demonstration.
 

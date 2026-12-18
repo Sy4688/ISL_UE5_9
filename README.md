@@ -32,6 +32,56 @@ python -B Docs/diagnostics/probe.py --check
 
 The probe prints local clip availability and exercises both Python schedules with an artificial 11-second fixture. Its exit check covers the schedules only. It can pass without binaries. At the December 2026 audit the local editor had 255 mapped montages while **zero** files in `Content/Signs` were tracked. Confirm the current status before trusting a fresh clone. LFS pull cannot recover an uncommitted asset. Ask the asset owner for the matching approved pack if coverage is incomplete. Do not regenerate or overwrite the dictionary to silence a diagnostic.
 
+## Check the offline lesson
+
+Run [the doctor](Tools/signsaathi_doctor.py) in PowerShell from the project root. It inspects local files and Git without changing content. The default simulation uses dataset 06, cues 55–73. An explicit `--lesson 6` checks the full lesson. Use `--dataset 'data root here'` for a temporary override on a machine without local path support.
+
+```powershell
+python -B Tools/signsaathi_doctor.py --scope lesson
+python -B Tools/signsaathi_doctor.py --lesson 6 --cues 55 73 --json
+python -B Tools/signsaathi_doctor.py --all-lessons
+python -B -m unittest discover -s Tools -p test_signsaathi_doctor.py
+```
+
+To include live montage targets and level dependencies, open Main and run the following in the **Unreal Python console**. Only this explicit export writes a local snapshot under `Saved/Doctor`. Refresh it after changes. The CLI rejects a snapshot older than one hour or from a different index.
+
+```python
+import os, runpy, unreal
+project = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+runpy.run_path(os.path.join(project, "Docs", "diagnostics", "editor_snapshot.py"))["export_for_doctor"]()
+```
+
+Then run from PowerShell again.
+
+```powershell
+python -B Tools/signsaathi_doctor.py --editor Saved/Doctor/editor.json --scope lesson
+python -B Tools/signsaathi_doctor.py --editor Saved/Doctor/editor.json --all-lessons --json
+```
+
+- Exit 0 means no blocking finding in the evaluated scopes. Review warnings remain. Exit 1 means a blocking finding. Exit 2 means invalid arguments or unusable project inputs. With no `--scope`, any scope can block. `lesson` also checks `player`. `release` includes both. `authoring` is independent so a missing reimport folder does not prevent a playback check.
+- `--json` includes finding IDs, affected packages or cue positions, the next action, HEAD coverage, candidate sizes and simulated timing. It excludes raw subtitles and machine paths. The output includes internal sign names and asset names. Keep it local. To save it, pipe to `Set-Content -Encoding utf8 Saved/Doctor/report.json` after creating the output folder.
+- Required sign errors compare the intended full-index lookup with the available selected clips. A proposed spelling or alternate take still needs review. A simulation with a warning about the final sign is a prompt to test the last-frame hold. It cannot certify meaning, clipping or actual playback.
+- Disk checks use package headers and expected montage filenames. A fresh editor snapshot adds actual target, skeleton, slot and segment checks plus hard game dependencies under the project mount. Without it the dependency list is provisional. Git compares those files with the local HEAD tree and checks the local LFS cache. It cannot verify remote objects, external packs, author permission or a cook.
+
+## Review a lesson
+
+Use [the local reviewer](Tools/review_lesson.py) after exporting the editor snapshot above. It reads the configured dataset and writes disposable HTML and JSON to `Saved/LessonReview`. These files include private subtitle text and clip names. Open them locally and keep them out of version control. Repeating the same command replaces that draft. Keep corrections in a separate source revision.
+
+```powershell
+python -B Tools/review_lesson.py --editor Saved/Doctor/editor.json
+python -B Tools/review_lesson.py --editor Saved/Doctor/editor.json --all-lessons
+python -B Tools/review_lesson.py --editor Saved/Doctor/editor.json --lesson 13
+python -B Tools/review_lesson.py --file Docs/diagnostics/clock.srt --mode bilingual
+python -B -m unittest discover -s Tools -p 'test_*.py'
+```
+
+- Open `Video7-55-73.html` for the pilot or `index.html` for the library. Search by term or cue number. **Flagged only** includes warnings for ambiguous initials and potentially meaning-changing aliases. The library highlights spelling time by word to help prioritize new recordings. Spelling time sums planned sign cores and excludes transitions.
+- The default is a fresh standalone excerpt. `--lesson 6` uses the full lesson. `--cues 55 73` selects inclusive positions and resets the spelling history for that excerpt. Seeking a generated schedule retains its original decisions. `--protect that` prevents an exemption or abbreviation of that word. Repeat the option for additional words.
+- Custom files require `--file` and an explicit `--mode`. Choose `bilingual` only for English followed by one final interpreter gloss line, or `gloss` for supplied gloss alone. `english` and `vtt` produce captions only unless paired with an exactly timed manual SRT via `--gloss-file`. Check the first three cues and the flagged rows against the original. No translation is performed.
+- **Draft** needs human review. **Blocked** requires correction before preview. **Captions only** has no signing. Exit 1 means at least one blocked input, including in a completed batch. Exit 2 means a configuration or command error. The earlier doctor compares against the full dictionary. The reviewer instead proposes spellings with available clips, so a draft can still fail that conservative check.
+- Without `--editor`, the report uses filenames only. Only snapshot-based signing drafts can be opened in development builds. In Play In Editor, use `ISL.Srt <absolute path to Video7-55-73.json>` in the Unreal console, then `ISL.Stop` to stop early. This runs the avatar against a simulated clock. The matching local video is not opened. The legacy raw SRT command still assumes prepared gloss and must never receive ordinary captions.
+- Authoring scripts can call `isl_signs.plan_lesson(bounds=(55, 73))` for a read-only preview. Custom `isl_signs.plan_srt` calls now require `mode=`. Bakes use installed selected source clips, while runtime review also checks montage bindings. Consult [Plan 02](Docs/plans/02_language_plan_2026-12-18.md) before approving either output.
+
 ## Set up an authoring machine
 
 1. Use Unreal **5.9** and a compatible Windows C++ toolchain. Keep `ISL_UE5_7.uproject` and `Source/ISL_UE5_7` named as they are. Never open a launcher-created duplicate by accident.
@@ -45,7 +95,7 @@ The probe prints local clip availability and exercises both Python schedules wit
 | Need | Read first |
 |---|---|
 | New developer or agent | [Agent notes](AGENTS.md), [master plan](Docs/plans/00_master_plan_2026-12-18.md) and [reproducible inventory](Docs/plans/01_foundation_plan_2026-12-18.md) |
-| Subtitles or conversion | [Language plan](Docs/plans/02_language_plan_2026-12-18.md), `ISLSubtitles.cpp` and `Content/Python/isl_schedule.py` |
+| Subtitles or conversion | [Language plan](Docs/plans/02_language_plan_2026-12-18.md), [review workflow](#review-a-lesson), `Content/Python/isl_lesson.py` and `ISLSubtitles.cpp` |
 | Sync, player or study features | [Clock](Docs/plans/03_sync_plan_2026-12-18.md), [player](Docs/plans/04_desktop_plan_2026-12-18.md), `ISLController.cpp` and `ISLDemoMenuWidget.cpp` |
 | Next FBX or clipping | [Motion intake](Docs/plans/05_motion_plan_2026-12-18.md) and [single-clip recipe](PIPELINE_UE5_9.md). Only one trainer clip was historically verified on 5.9. Check current paths and avoid reusing an existing take ID. |
 | Lower-end PC or packaging | [Performance](Docs/plans/06_performance_plan_2026-12-18.md), [release](Docs/plans/08_release_plan_2026-12-18.md) and `Tools/PackageDemo.ps1`. The script replaces its output. It needs a separate editor-closed build window. |
