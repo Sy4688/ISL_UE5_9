@@ -82,6 +82,19 @@ python -B -m unittest discover -s Tools -p 'test_*.py'
 - Without `--editor`, the report uses filenames only. Only snapshot-based signing drafts can be opened in development builds. In Play In Editor, use `ISL.Srt <absolute path to Video7-55-73.json>` in the Unreal console, then `ISL.Stop` to stop early. This runs the avatar against a simulated clock. The matching local video is not opened. The legacy raw SRT command still assumes prepared gloss and must never receive ordinary captions.
 - Authoring scripts can call `isl_signs.plan_lesson(bounds=(55, 73))` for a read-only preview. Custom `isl_signs.plan_srt` calls now require `mode=`. Bakes use installed selected source clips, while runtime review also checks montage bindings. Consult [Plan 02](Docs/plans/02_language_plan_2026-12-18.md) before approving either output.
 
+## Play a lesson on the C++ clock (development)
+
+The desktop path plans signing in C++ ([plan 09](Docs/plans/09_clock_core_plan_2026-12-18.md)). `ISLTimeline` is the planner. `ISLLessonSession` follows play, pause, seek, replay and the finishing tail. Both are plain C++ with no engine dependency, so they are tested outside Unreal. The Python planner `isl_schedule.plan` remains the reference. Run from PowerShell at the project root. The tests need Visual Studio's C++ tools, not Unreal.
+
+```powershell
+Tools\cpp\build.cmd run
+python -B -m unittest discover -s Tools -p test_timeline_oracle.py
+```
+
+- `build.cmd run` builds `Saved/Tools/cpp/test_clock_core.exe` and runs the edge and fake-clock tests. The oracle test compares the C++ timeline with the Python planner on [the fixture](Docs/diagnostics/clock.srt), every local dataset lesson and 500 random inputs.
+- In Play In Editor, after building the editor target, use `ISL.Lesson <absolute path to Video7-55-73.json> [start seconds]` in the Unreal console. It opens a review draft from the section above, checks every montage against the draft and the sign index, and logs the largest difference from the draft's Python times. Then use `ISL.Lesson.Pause`, `.Resume`, `.Seek <s>`, `.Rate <0.25-2>`, `.Replay`, `.Status`, `.Trace [path]` and `.Stop`.
+- The video is simulated. When the lesson finishes, the log lists dispatched, seen and skipped signs, visible-core error p50/p95/max and the tail. The trace CSV goes to `Saved/LessonTrace`. It holds sign keys and timings, not caption text. The legacy `ISL.Srt` and demo queue are unchanged. Drafts cannot be opened in Shipping builds.
+
 ## Set up an authoring machine
 
 1. Use Unreal **5.9** and a compatible Windows C++ toolchain. Keep `ISL_UE5_7.uproject` and `Source/ISL_UE5_7` named as they are. Never open a launcher-created duplicate by accident.
@@ -96,7 +109,7 @@ python -B -m unittest discover -s Tools -p 'test_*.py'
 |---|---|
 | New developer or agent | [Agent notes](AGENTS.md), [master plan](Docs/plans/00_master_plan_2026-12-18.md) and [reproducible inventory](Docs/plans/01_foundation_plan_2026-12-18.md) |
 | Subtitles or conversion | [Language plan](Docs/plans/02_language_plan_2026-12-18.md), [review workflow](#review-a-lesson), `Content/Python/isl_lesson.py` and `ISLSubtitles.cpp` |
-| Sync, player or study features | [Clock](Docs/plans/03_sync_plan_2026-12-18.md), [player](Docs/plans/04_desktop_plan_2026-12-18.md), `ISLController.cpp` and `ISLDemoMenuWidget.cpp` |
+| Sync, player or study features | [Clock](Docs/plans/03_sync_plan_2026-12-18.md), [clock core](Docs/plans/09_clock_core_plan_2026-12-18.md), [player](Docs/plans/04_desktop_plan_2026-12-18.md), `ISLTimeline.cpp`, `ISLLessonSession.cpp`, `ISLLessonPlayer.cpp`, `ISLController.cpp` and `ISLDemoMenuWidget.cpp` |
 | Next FBX or clipping | [Motion intake](Docs/plans/05_motion_plan_2026-12-18.md) and [single-clip recipe](PIPELINE_UE5_9.md). Only one trainer clip was historically verified on 5.9. Check current paths and avoid reusing an existing take ID. |
 | Lower-end PC or packaging | [Performance](Docs/plans/06_performance_plan_2026-12-18.md), [release](Docs/plans/08_release_plan_2026-12-18.md) and `Tools/PackageDemo.ps1`. The script replaces its output. It needs a separate editor-closed build window. |
 | YouTube | [Supported online flow](Docs/plans/07_youtube_plan_2026-12-18.md). Video access and authorized timed text are separate dependencies. |
