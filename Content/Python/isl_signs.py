@@ -987,11 +987,11 @@ ONE_NEAR = 8.0       # cm: the sign is formed where every signing wrist is withi
 NEUTRAL_EASE = 0.6   # s the arms ease into / out of the untouched neutral stance around each neutral stretch
 
 
-def import_one(take, fbx):
+def import_one(take, fbx, folder=None):
     """One trainer FBX (Mixamo skeleton, any frame rate) -> /Game/Signs/Source/A_<take>_Src and
-    /Game/Signs/<take>/A_<take> (retargeted to Vivian, calibrated, two-handed contacts fixed).
+    <folder>/A_<take> (default /Game/Signs/<take>; retargeted to Vivian, calibrated, two-handed contacts fixed).
     /Game/Signs/Clips and sign_index.json are not touched."""
-    folder = lesson_folder(take)
+    folder = folder or lesson_folder(take)
     if not eal.does_directory_exist(folder):
         eal.make_directory(folder)
     mesh = source_mesh()
@@ -1028,19 +1028,26 @@ def formed_window(anim, m=None):
     return (f0 + idx[0]) / fps, max((f0 + idx[-1]) / fps, (f0 + idx[0]) / fps + 0.3)
 
 
-def _neutral_stance(anim, neutral, r, frames):
+def _neutral_stance(anim, neutral, r, frames, idle=None):
     """In each neutral stretch the arms go back to the bake's own neutral stance (A_ISL_Rest, as before the clipping
-    fix), eased over NEUTRAL_EASE: the rest pass swings hanging arms out, which looked like a boxer's stance."""
+    fix), eased over NEUTRAL_EASE: the rest pass swings hanging arms out, which looked like a boxer's stance.
+    idle: {'l' or 'r': [(start, end)]} extra stretches for one arm only (the hand a one-handed sign doesn't use)."""
     np = _np()
     loc = r['local']
     t = np.arange(len(next(iter(loc.values())))) / frames['_fps']
-    w = np.zeros(len(t))
-    for a, b in neutral:
-        w = np.maximum(w, np.minimum(np.clip((t - (a - NEUTRAL_EASE)) / NEUTRAL_EASE, 0, 1),
-                                     np.clip(((b + NEUTRAL_EASE) - t) / NEUTRAL_EASE, 0, 1)))
-    w = w * w * (3 - 2 * w)
+
+    def weight(stretches):
+        w = np.zeros(len(t))
+        for a, b, *top in stretches:          # optional third value: how far towards the neutral stance (0..1)
+            x = np.minimum(np.clip((t - (a - NEUTRAL_EASE)) / NEUTRAL_EASE, 0, 1),
+                           np.clip(((b + NEUTRAL_EASE) - t) / NEUTRAL_EASE, 0, 1))
+            w = np.maximum(w, x * x * (3 - 2 * x) * (top[0] if top else 1.0))
+        return w
+    w = weight(neutral)
+    side_w = {s: np.maximum(w, weight((idle or {}).get(s, []))) for s in 'lr'}
     for b, q in loc.items():
-        loc[b] = rt._slerp(q, frames['_local'][b][0], w)
+        s = next((s for s in 'lr' if b in rt._ARMS[s]), None)
+        loc[b] = rt._slerp(q, frames['_local'][b][0], side_w[s] if s else w)
     rt._write_arms(anim, frames, loc, 'ISL sign clipping fix + neutral stance')
 
 
@@ -1072,6 +1079,62 @@ def sign_one_clip(take, fbx, window=None, sequence=True):
     if sequence:
         build_sign_sequence(take, anim, [], total)
     return anim, dict(marks=m, window=(c0, c1), segments=segs, length=total)
+
+
+def sign_clips(take, items, gap=1.0, sequence=True, idle_weight=1.0, reimport=True):
+    """Several new trainer FBXs signed one after another in one take (owner Saranya, 2026-12-18: NEW ALPHABETS A-H).
+    items: [(label, fbx)] in signing order; each is imported as <take><label> into /Game/Signs/<take>/.
+    Each sign is placed as in sign_one_clip (blend in ONE_IN, formed sign at recorded speed, hold ONE_HOLD, blend out
+    ONE_OUT) with `gap` s of full neutral stance between signs and ONE_START / ONE_END at the ends. One bake,
+    clipping fix, neutral stance in every neutral stretch, LS_<take>_Signs.
+    idle_weight: in a one-handed sign the unused arm goes this far towards the neutral stance (1.0 put C's idle hand
+    6.3 cm into her hip because her torso leans; 0.7 is clear). reimport=False reuses the clips already imported.
+    Returns (anim, info); info['signs'] = [(label, blend-in start, formed start, formed end, blend-out end)] s."""
+    folder = lesson_folder(take)
+    clips, signs, segs, neutral, idle = {}, [], [], [], {'l': [], 'r': []}
+    t = ONE_START
+    prev_out = None                            # (rest segment start) of the previous sign's blend-out
+    for n, (label, fbx) in enumerate(items):
+        name = '%s%s' % (take, label)
+        clip = import_one(name, fbx, folder) if reimport else unreal.load_asset('%s/A_%s' % (folder, name))
+        m = analyse(clip)
+        c0, c1 = formed_window(clip, m)
+        print('  %s marks %s; formed %.2f-%.2f s' % (name, {k: round(v, 2) if isinstance(v, float) else v
+                                                         for k, v in m.items()}, c0, c1))
+        key, path = name.lower(), clip.get_path_name().split('.')[0]
+        _clip_cache.pop(path, None)
+        clips[key] = path
+        t_in = t                               # blend in starts
+        t0 = t_in + ONE_IN                     # formed shape reached
+        t1 = t0 + (c1 - c0)
+        t_out = t1 + ONE_HOLD + ONE_OUT        # back in the neutral stance
+        rest_from = -1.0 if prev_out is None else prev_out
+        segs.append((None, rest_from, t0, 0.0, 1.0, 0.0, 1e9))
+        neutral.append((0.0 if prev_out is None else prev_out + ONE_OUT, t_in))
+        segs.append((key, t_in, t_out, c0 - ONE_IN, 1.0, c0, c1))
+        signs.append((label, t_in, t0, t1 + ONE_HOLD, t_out))
+        for s in 'lr':
+            if s not in m['hands']:            # one-handed sign: the other arm stays in the neutral stance
+                idle[s].append((t_in, t_out, idle_weight))
+        prev_out = t1 + ONE_HOLD
+        t = t_out + (gap if n + 1 < len(items) else ONE_END)
+    total = t
+    segs.append((None, prev_out, total + 1.0, 0.0, 1.0, 0.0, 1e9))
+    neutral.append((prev_out + ONE_OUT, total))
+    anim = bake(segs, '%s/A_%s_Signs' % (folder, take), total, clips, steady_height=True)
+    body = rt._body()
+    frames = rt._frames(anim, body.hand_bones)
+    orig = {b: frames['_local'][b][0].copy() for s in 'lr' for b in rt._ARMS[s][1:]}
+    r = rt._fix(body, frames, orig)
+    rt._report(anim.get_name(), body, frames, r)
+    _neutral_stance(anim, neutral, r, frames, idle)
+    print('  idle arm towards the neutral stance: %s' % ({s: [tuple(round(float(x), 2) for x in st) for st in v]
+                                                          for s, v in idle.items() if v},))
+    print('  after the neutral stance:')
+    rt.measure_clipping(anim)
+    if sequence:
+        build_sign_sequence(take, anim, [], total)
+    return anim, dict(signs=signs, segments=segs, neutral=neutral, length=total)
 
 
 def build_sign_sequence(take, anim, blocks, length):
