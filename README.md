@@ -95,6 +95,31 @@ python -B -m unittest discover -s Tools -p test_timeline_oracle.py
 - In Play In Editor, after building the editor target, use `ISL.Lesson <absolute path to Video7-55-73.json> [start seconds]` in the Unreal console. It opens a review draft from the section above, checks every montage against the draft and the sign index, and logs the largest difference from the draft's Python times. Then use `ISL.Lesson.Pause`, `.Resume`, `.Seek <s>`, `.Rate <0.25-2>`, `.Replay`, `.Status`, `.Trace [path]` and `.Stop`.
 - The video is simulated. When the lesson finishes, the log lists dispatched, seen and skipped signs, visible-core error p50/p95/max and the tail. The trace CSV goes to `Saved/LessonTrace`. It holds sign keys and timings, not caption text. The legacy `ISL.Srt` and demo queue are unchanged. Drafts cannot be opened in Shipping builds.
 
+## Lesson clock setup on another PC
+
+Use a terminal outside Unreal. Read [AGENTS.md](AGENTS.md) and keep Unreal closed during the update and full build. Use Git LFS, Python 3.10+, MSVC with the Unreal C++ workload and UE 5.9.
+
+1. In the existing project root, check `git remote -v`, `git status -sb`, `git diff --cached --name-only`, `git lfs locks` and `git fetch origin`. Confirm the repository is `Sy4688/ISL_UE5_9`. Check for local sign assets, including ignored files, that could collide with incoming files in `Content/Signs`. Preserve local changes and stop for coordination on conflicts. Never reset or clean the checkout to make the pull work.
+2. On a clean `main`, run `git pull --ff-only origin main`. If working elsewhere, use a clean worktree on `origin/main` or coordinate the switch. Confirm `git rev-parse HEAD` agrees with `git rev-parse origin/main` and the [clock plan](Docs/plans/09_clock_core_plan_2026-12-18.md) is present.
+3. Run `powershell -ExecutionPolicy Bypass -File Tools\Setup-Clone.ps1` and check the output of each Git command. Verify `git lfs pull` and `git lfs fsck` succeed. The clock handoff includes 518 tracked files under `Content/Signs`. Confirm that real assets are available before opening the editor.
+4. Keep this PC's paths in the ignored `Config/SignSaathiPaths.local.json`. Preserve existing keys. Set `dataset` to the authorized local folder containing `Video Links.txt`, `SRT Files` and `Videos`. Lesson media, drafts and traces are private and separate from Git. If the dataset is missing, run the build and fixture checks anyway and report the missing input.
+5. Build the full **Development Editor / Win64** target because the clock adds a native component. In PowerShell, set `$UE59` to the local UE 5.9 installation directory containing `Engine`. Run from the project root and check each exit code.
+
+```powershell
+$project = (Resolve-Path -LiteralPath .\ISL_UE5_7.uproject).Path
+& (Join-Path $UE59 'Engine\Build\BatchFiles\Build.bat') ISL_UE5_7Editor Win64 Development "-Project=$project" -WaitMutex
+if ($LASTEXITCODE) { throw 'Editor build failed' }
+python -B Docs/diagnostics/probe.py --check
+if ($LASTEXITCODE) { throw 'Fixture check failed' }
+.\Tools\cpp\build.cmd run
+if ($LASTEXITCODE) { throw 'Clock checks failed' }
+python -B -m unittest discover -s Tools -p 'test_*.py' -v
+if ($LASTEXITCODE) { throw 'Python checks failed' }
+```
+
+6. Open the project in UE 5.9, load Main and confirm `unreal.ISLLessonPlayerComponent.static_class()` in the editor Python console. [Export a fresh snapshot and run the lesson doctor](#check-the-offline-lesson). With the local dataset, [generate the pilot draft](#review-a-lesson) using that snapshot. Keep any existing private review edits separate before regenerating.
+7. [Run the C++ clock](#play-a-lesson-on-the-c-clock-development) in PIE. Check an uninterrupted run for 73 dispatches, 73 measured onsets, zero skips and zero stale reports. Repeat the [plan 09 transport sequence](Docs/plans/09_clock_core_plan_2026-12-18.md#pie-verification). Report the revision, build result, test skips, lesson doctor findings, onset errors and tail. This verifies a simulated clock. Real video playback is the next workstream.
+
 ## Set up an authoring machine
 
 1. Use Unreal **5.9** and a compatible Windows C++ toolchain. Keep `ISL_UE5_7.uproject` and `Source/ISL_UE5_7` named as they are. Never open a launcher-created duplicate by accident.
