@@ -4,6 +4,7 @@
 // Open the console with the ` (backtick) key while playing.
 
 #include "ISLController.h"
+#include "ISLLessonPlayer.h"
 
 #include "ISL_UE5_7.h"
 #include "Engine/Engine.h"
@@ -212,5 +213,120 @@ namespace
 					}
 				}
 			});
+		}));
+
+	// --- Desktop lesson path (Docs/plans/09_clock_core_plan_2026-12-18.md), development builds only ---------------
+
+	/** The controller's lesson player, added on first use. */
+	UISLLessonPlayerComponent* GetLessonPlayer(AISLController& Controller, bool bCreate)
+	{
+		UISLLessonPlayerComponent* Player = Controller.FindComponentByClass<UISLLessonPlayerComponent>();
+		if (!Player && bCreate)
+		{
+			Player = NewObject<UISLLessonPlayerComponent>(&Controller, TEXT("LessonPlayer"));
+			Player->RegisterComponent();
+		}
+		if (!Player)
+		{
+			UE_LOG(LogISL, Warning, TEXT("No lesson is open. Use ISL.Lesson <draft.json> first."));
+		}
+		return Player;
+	}
+
+	void RunWithLesson(UWorld* World, TFunctionRef<void(UISLLessonPlayerComponent&)> Command)
+	{
+		RunWithController(World, [&Command](AISLController& Controller)
+		{
+			if (UISLLessonPlayerComponent* Player = GetLessonPlayer(Controller, false))
+			{
+				Command(*Player);
+			}
+		});
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs LessonCommand(
+		TEXT("ISL.Lesson"),
+		TEXT("Play a review draft (Tools/review_lesson.py JSON) with the C++ timeline and session on a simulated video clock: ")
+		TEXT("ISL.Lesson <path to draft.json> [start seconds]. Then ISL.Lesson.Pause/Resume/Seek/Rate/Replay/Stop/Trace/Status."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			TArray<FString> Parts = Args;
+			float Start = 0.f;
+			if (Parts.Num() > 1 && Parts.Last().IsNumeric())
+			{
+				Start = FCString::Atof(*Parts.Pop());
+			}
+			const FString Path = FString::Join(Parts, TEXT(" ")).TrimQuotes();
+			RunWithController(World, [&Path, Start](AISLController& Controller)
+			{
+				if (UISLLessonPlayerComponent* Player = GetLessonPlayer(Controller, true))
+				{
+					Player->OpenDraft(Path, Start);
+				}
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs LessonPauseCommand(TEXT("ISL.Lesson.Pause"), TEXT("Pause the lesson video and signing."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			RunWithLesson(World, [](UISLLessonPlayerComponent& Player) { Player.SetPaused(true); });
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs LessonResumeCommand(TEXT("ISL.Lesson.Resume"), TEXT("Resume the lesson."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			RunWithLesson(World, [](UISLLessonPlayerComponent& Player) { Player.SetPaused(false); });
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs LessonSeekCommand(TEXT("ISL.Lesson.Seek"), TEXT("Seek the lesson video: ISL.Lesson.Seek <seconds>"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (Args.Num() == 1 && Args[0].IsNumeric())
+			{
+				const float Seconds = FCString::Atof(*Args[0]);
+				RunWithLesson(World, [Seconds](UISLLessonPlayerComponent& Player) { Player.SeekTo(Seconds); });
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs LessonRateCommand(TEXT("ISL.Lesson.Rate"), TEXT("Set the simulated video speed (0.25-2): ISL.Lesson.Rate 0.75"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			if (Args.Num() == 1 && Args[0].IsNumeric())
+			{
+				const float Rate = FCString::Atof(*Args[0]);
+				RunWithLesson(World, [Rate](UISLLessonPlayerComponent& Player) { Player.SetMediaRate(Rate); });
+			}
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs LessonReplayCommand(TEXT("ISL.Lesson.Replay"), TEXT("Replay the phrase of the sign seen last."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			RunWithLesson(World, [](UISLLessonPlayerComponent& Player)
+			{
+				if (!Player.ReplayPhrase())
+				{
+					UE_LOG(LogISL, Warning, TEXT("Nothing has been signed yet to replay."));
+				}
+			});
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs LessonStopCommand(TEXT("ISL.Lesson.Stop"), TEXT("Stop the lesson."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			RunWithLesson(World, [](UISLLessonPlayerComponent& Player) { Player.StopLesson(); });
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs LessonTraceCommand(TEXT("ISL.Lesson.Trace"),
+		TEXT("Write the event trace CSV (sign keys and timing, no captions): ISL.Lesson.Trace [path]. Default Saved/LessonTrace."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			const FString Path = FString::Join(Args, TEXT(" ")).TrimQuotes();
+			RunWithLesson(World, [&Path](UISLLessonPlayerComponent& Player) { Player.WriteTrace(Path); });
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs LessonStatusCommand(TEXT("ISL.Lesson.Status"), TEXT("Log the lesson clock, state and timing."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+		{
+			RunWithLesson(World, [](UISLLessonPlayerComponent& Player) { UE_LOG(LogISL, Log, TEXT("%s"), *Player.Describe()); });
 		}));
 }

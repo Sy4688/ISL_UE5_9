@@ -105,7 +105,7 @@ namespace ISLSubtitles
 		const FValues* Cues = nullptr;
 		const TSharedPtr<FJsonObject>* Targets = nullptr;
 		FString Schema, Status, Origin;
-		double Offset, Count;
+		double Offset = 0, Count = 0;
 		bool bChecked = false;
 		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Content), Root) || !Root.IsValid()
 			|| !Root->TryGetStringField(TEXT("schema"), Schema) || Schema != TEXT("signsaathi.lesson.v1")
@@ -126,7 +126,7 @@ namespace ISLSubtitles
 		{
 			const FJsonObject* Cue = AsObject(CueValue);
 			const FValues *Units = nullptr, *Issues = nullptr;
-			double Start, End;
+			double Start = 0, End = 0;
 			FString Gloss;
 			if (!Cue || !ReadMillis(*Cue, TEXT("startMs"), Start) || !ReadMillis(*Cue, TEXT("endMs"), End)
 				|| Start < LastCueEnd || End <= Start || !Cue->TryGetStringField(TEXT("glossText"), Gloss)
@@ -155,7 +155,7 @@ namespace ISLSubtitles
 				for (int32 I = 0; I < Events->Num(); ++I)
 				{
 					const FJsonObject* Event = AsObject((*Events)[I]);
-					double At, Finish, Rate;
+					double At = 0, Finish = 0, Rate = 0;
 					FString Key, Label, Target;
 					if (Signs.Num() >= Count || !Event || !ReadMillis(*Event, TEXT("atMs"), At)
 						|| !ReadMillis(*Event, TEXT("endMs"), Finish) || At < LastEventEnd || At < Start - Offset || Finish <= At
