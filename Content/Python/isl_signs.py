@@ -987,11 +987,11 @@ ONE_NEAR = 8.0       # cm: the sign is formed where every signing wrist is withi
 NEUTRAL_EASE = 0.6   # s the arms ease into / out of the untouched neutral stance around each neutral stretch
 
 
-def import_one(take, fbx):
+def import_one(take, fbx, folder=None):
     """One trainer FBX (Mixamo skeleton, any frame rate) -> /Game/Signs/Source/A_<take>_Src and
-    /Game/Signs/<take>/A_<take> (retargeted to Vivian, calibrated, two-handed contacts fixed).
+    <folder>/A_<take> (default /Game/Signs/<take>; retargeted to Vivian, calibrated, two-handed contacts fixed).
     /Game/Signs/Clips and sign_index.json are not touched."""
-    folder = lesson_folder(take)
+    folder = folder or lesson_folder(take)
     if not eal.does_directory_exist(folder):
         eal.make_directory(folder)
     mesh = source_mesh()
@@ -1028,19 +1028,47 @@ def formed_window(anim, m=None):
     return (f0 + idx[0]) / fps, max((f0 + idx[-1]) / fps, (f0 + idx[0]) / fps + 0.3)
 
 
-def _neutral_stance(anim, neutral, r, frames):
+def _neutral_stance(anim, neutral, r, frames, idle=None):
     """In each neutral stretch the arms go back to the bake's own neutral stance (A_ISL_Rest, as before the clipping
-    fix), eased over NEUTRAL_EASE: the rest pass swings hanging arms out, which looked like a boxer's stance."""
+    fix), eased over NEUTRAL_EASE: the rest pass swings hanging arms out, which looked like a boxer's stance.
+    idle: {'l' or 'r': [(start, end)]} extra stretches for one arm only (the hand a one-handed sign doesn't use)."""
     np = _np()
     loc = r['local']
     t = np.arange(len(next(iter(loc.values())))) / frames['_fps']
-    w = np.zeros(len(t))
-    for a, b in neutral:
-        w = np.maximum(w, np.minimum(np.clip((t - (a - NEUTRAL_EASE)) / NEUTRAL_EASE, 0, 1),
-                                     np.clip(((b + NEUTRAL_EASE) - t) / NEUTRAL_EASE, 0, 1)))
-    w = w * w * (3 - 2 * w)
+
+    def weight(stretches):
+        w = np.zeros(len(t))
+        for a, b, *top in stretches:          # optional third value: how far towards the neutral stance (0..1)
+            x = np.minimum(np.clip((t - (a - NEUTRAL_EASE)) / NEUTRAL_EASE, 0, 1),
+                           np.clip(((b + NEUTRAL_EASE) - t) / NEUTRAL_EASE, 0, 1))
+            w = np.maximum(w, x * x * (3 - 2 * x) * (top[0] if top else 1.0))
+        return w
+    w = weight(neutral)
+    # An idle arm (one-handed sign) goes towards the neutral stance only as far as its hand stays out of her body: per
+    # stretch the largest of top, 0.8 top ... 0 whose hand is no deeper than CLIP_MARGIN (rule 1: never inside her).
+    idle = {s: list(v) for s, v in (idle or {}).items()}
+    body = rt._body()
+    for s in 'lr':
+        for i, (a, b, *top) in enumerate(idle.get(s, [])):
+            top = top[0] if top else 1.0
+            fr = np.nonzero((t >= a - NEUTRAL_EASE) & (t <= b + NEUTRAL_EASE))[0]
+            sub = rt._take(frames, fr)
+            for f in (1.0, 0.8, 0.6, 0.4, 0.2, 0.0):
+                ws = np.maximum(w, weight([(a, b, top * f)]))[fr]
+                rot = {bn: rt._slerp(loc[bn][fr], frames['_local'][bn][0][fr], ws) for bn in rt._ARMS[s][1:]}
+                deep = rt._hand_depth(body, sub, rt._chain(sub, s, rot), r['rel'][s][fr]).max()
+                if f == 1.0:
+                    deep_full = deep
+                if deep <= rt.CLIP_MARGIN or f == 0.0:
+                    break
+            if f < 1.0:
+                print('  idle %s arm %.2f-%.2f s: towards the neutral stance %.2f instead of %.2f (hand %.1f cm deep at %.2f, %.1f now)' % (
+                    s, a, b, top * f, top, deep_full, top, deep))
+            idle[s][i] = (a, b, top * f)
+    side_w = {s: np.maximum(w, weight(idle.get(s, []))) for s in 'lr'}
     for b, q in loc.items():
-        loc[b] = rt._slerp(q, frames['_local'][b][0], w)
+        s = next((s for s in 'lr' if b in rt._ARMS[s]), None)
+        loc[b] = rt._slerp(q, frames['_local'][b][0], side_w[s] if s else w)
     rt._write_arms(anim, frames, loc, 'ISL sign clipping fix + neutral stance')
 
 
@@ -1072,6 +1100,273 @@ def sign_one_clip(take, fbx, window=None, sequence=True):
     if sequence:
         build_sign_sequence(take, anim, [], total)
     return anim, dict(marks=m, window=(c0, c1), segments=segs, length=total)
+
+
+def sign_clips(take, items, gap=1.0, sequence=True, idle_weight=1.0, reimport=True, hands_apart=True):
+    """Several new trainer FBXs signed one after another in one take (owner Saranya, 2026-12-18: NEW ALPHABETS A-H).
+    items: [(label, fbx)] in signing order; each is imported as <take><label> into /Game/Signs/<take>/.
+    Each sign is placed as in sign_one_clip (blend in ONE_IN, formed sign at recorded speed, hold ONE_HOLD, blend out
+    ONE_OUT) with `gap` s of full neutral stance between signs and ONE_START / ONE_END at the ends. One bake,
+    clipping fix, neutral stance in every neutral stretch, LS_<take>_Signs.
+    Returns (anim, info); info['signs'] = [(label, blend-in start, formed start, formed end, blend-out end)] s."""
+    folder = lesson_folder(take)
+    clips, signs, segs, neutral, idle = {}, [], [], [], {'l': [], 'r': []}
+    t = ONE_START
+    prev_out = None                            # (rest segment start) of the previous sign's blend-out
+    for n, (label, fbx) in enumerate(items):
+        name = '%s%s' % (take, label)
+        clip = import_one(name, fbx, folder) if reimport else unreal.load_asset('%s/A_%s' % (folder, name))
+        m = analyse(clip)
+        c0, c1 = formed_window(clip, m)
+        print('  %s marks %s; formed %.2f-%.2f s' % (name, {k: round(v, 2) if isinstance(v, float) else v
+                                                         for k, v in m.items()}, c0, c1))
+        key, path = name.lower(), clip.get_path_name().split('.')[0]
+        _clip_cache.pop(path, None)
+        clips[key] = path
+        t_in = t                               # blend in starts
+        t0 = t_in + ONE_IN                     # formed shape reached
+        t1 = t0 + (c1 - c0)
+        t_out = t1 + ONE_HOLD + ONE_OUT        # back in the neutral stance
+        rest_from = -1.0 if prev_out is None else prev_out
+        segs.append((None, rest_from, t0, 0.0, 1.0, 0.0, 1e9))
+        neutral.append((0.0 if prev_out is None else prev_out + ONE_OUT, t_in))
+        segs.append((key, t_in, t_out, c0 - ONE_IN, 1.0, c0, c1))
+        signs.append((label, t_in, t0, t1 + ONE_HOLD, t_out))
+        for s in 'lr':
+            if s not in m['hands']:            # one-handed sign: the other arm stays in the neutral stance
+                idle[s].append((t_in, t_out, idle_weight))
+        prev_out = t1 + ONE_HOLD
+        t = t_out + (gap if n + 1 < len(items) else ONE_END)
+    total = t
+    segs.append((None, prev_out, total + 1.0, 0.0, 1.0, 0.0, 1e9))
+    neutral.append((prev_out + ONE_OUT, total))
+    anim = bake(segs, '%s/A_%s_Signs' % (folder, take), total, clips, steady_height=True)
+    body = rt._body()
+    frames = rt._frames(anim, body.hand_bones)
+    orig = {b: frames['_local'][b][0].copy() for s in 'lr' for b in rt._ARMS[s][1:]}
+    r = rt._fix(body, frames, orig)
+    rt._report(anim.get_name(), body, frames, r)
+    _neutral_stance(anim, neutral, r, frames, idle)
+    print('  idle arm towards the neutral stance: %s' % ({s: [tuple(round(float(x), 2) for x in st) for st in v]
+                                                          for s, v in idle.items() if v},))
+    overlap = None
+    if hands_apart:
+        # Apart, then out of her body, again: the body pass can take a hand back towards the other.
+        for n in range(OVERLAP_ROUNDS):
+            print('  one hand through the other (round %d):' % (n + 1))
+            overlap = hand_overlap(anim, signs=signs)
+            if (overlap['after'] <= OVERLAP_TOL).all():
+                break
+    print('  after the neutral stance%s:' % (' and the hand overlap fix' if hands_apart else ''))
+    rt.measure_clipping(anim)
+    if sequence:
+        build_sign_sequence(take, anim, [], total)
+    return anim, dict(signs=signs, segments=segs, neutral=neutral, length=total, overlap=overlap)
+
+
+# One hand through the other (owner Saranya, 2026-12-18: "just ensure that one hand does not go through the other";
+# fingers must not be bent). Each hand is modelled as capsules, one per finger bone (to the next joint; the last
+# phalanx to an estimated tip) plus the palm, each as thick as Vivian's own skin points on that bone (median distance).
+# The other hand's skin points (rt hand test points) deeper than OVERLAP_TOL inside a capsule are "through"; touching
+# (skin on skin, within the tolerance) is a contact and is kept, as two-handed letters touch on purpose.
+# The fix moves the two wrists apart, half each (two-bone IK; hand rotation and every finger joint untouched), by the
+# smallest shift that clears, held OVERLAP_HOLD around each frame that needs it and Gaussian-eased (OVERLAP_EASE).
+OVERLAP_TOL = 0.3        # cm a skin point may sit inside the other hand (capsule radii are medians: skin noise)
+OVERLAP_MARGIN = 0.1     # cm beyond the tolerance the fix aims for
+OVERLAP_NEAR = 40.0      # cm: wrists further apart than this cannot touch (hand ~18 cm)
+OVERLAP_HOLD = 0.2       # s a push is held either side of the frames that need it
+OVERLAP_EASE = 0.08      # s Gaussian sigma of the push over time
+OVERLAP_ROUNDS = 4       # apart-then-body rounds at most
+_TIP = 0.85              # last phalanx length as a fraction of the middle one (no tip bone)
+
+
+def _hand_capsules(frames, side, hand_set, pts):
+    """[(A (K,3), B (K,3), radius)] for one hand. pts: the hand's own posed skin points (K, N, 3) in hand_set order."""
+    np = rt._np()
+    n = lambda b: '%s_%s' % (b, side)
+    P = lambda b: frames[n(b)][1]
+    segs = {('hand_' + side): (frames['hand_' + side][1], P('middle_01'))}
+    for f in ('index', 'middle', 'ring', 'pinky'):
+        segs[n(f + '_metacarpal')] = (P(f + '_metacarpal'), P(f + '_01'))
+        segs[n(f + '_01')] = (P(f + '_01'), P(f + '_02'))
+        segs[n(f + '_02')] = (P(f + '_02'), P(f + '_03'))
+        segs[n(f + '_03')] = (P(f + '_03'), P(f + '_03') + _TIP * (P(f + '_03') - P(f + '_02')))
+    segs[n('thumb_01')] = (P('thumb_01'), P('thumb_02'))
+    segs[n('thumb_02')] = (P('thumb_02'), P('thumb_03'))
+    segs[n('thumb_03')] = (P('thumb_03'), P('thumb_03') + _TIP * (P('thumb_03') - P('thumb_02')))
+    sample = slice(0, min(len(pts), 300), 10)
+    # The palm is flat: its capsules (hand, metacarpals) take the palm's half thickness (skin points' distance along the
+    # palm normal), not their distance in every direction, which counts the palm's width and covered fingers resting on it.
+    H = frames['hand_' + side][1][sample]
+    normal = rt._unit(np.cross(P('index_01')[sample] - H, P('pinky_01')[sample] - H))[:, None, :]
+    palm = {'hand_' + side} | {n(f + '_metacarpal') for f in ('index', 'middle', 'ring', 'pinky')}
+    radius, start = {}, 0
+    for bone, loc, _ in hand_set:
+        k = len(loc)
+        if bone in segs:
+            A, B = segs[bone]
+            p = pts[sample, start:start + k]
+            d, c = rt._seg_dist(p, A[sample], B[sample])
+            if bone in palm:
+                d = np.abs(np.sum((p - c) * normal, -1))
+            radius[bone] = float(np.median(d))
+        start += k
+    return [(A, B, float(np.clip(radius.get(b, 0.8), 0.5, 2.0))) for b, (A, B) in segs.items()]
+
+
+def _sink(P, caps):
+    """How deep points P (k, N, 3) sit inside the capsules (cm, negative outside) and the way out of the deepest one."""
+    np = rt._np()
+    best = np.full(P.shape[:2], -np.inf)
+    out = np.zeros(P.shape)
+    for A, B, r in caps:
+        d, c = rt._seg_dist(P, A, B)
+        dep = r - d
+        better = dep > best
+        best = np.where(better, dep, best)
+        out = np.where(better[..., None], (P - c) / np.maximum(d, 1e-6)[..., None], out)
+    return best, out
+
+
+def _overlap(pts, caps, idx, d):
+    """Per frame in idx, with the left hand shifted by +d/2 and the right by -d/2 (d (len(idx), 3)): the deepest point
+    of either hand inside the other (cm) and the direction that separates them (for the left hand; the right goes the
+    other way)."""
+    np = rt._np()
+    capsh = {s: [(A[idx] + sg * d / 2, B[idx] + sg * d / 2, r) for A, B, r in caps[s]] for s, sg in (('l', 1), ('r', -1))}
+    dl, nl = _sink(pts['l'][idx] + d[:, None] / 2, capsh['r'])      # left points in the right hand
+    dr, nr = _sink(pts['r'][idx] - d[:, None] / 2, capsh['l'])      # right points in the left hand
+    wl = np.maximum(dl - OVERLAP_TOL, 0)[..., None]
+    wr = np.maximum(dr - OVERLAP_TOL, 0)[..., None]
+    way = rt._unit(np.sum(wl * nl, 1) - np.sum(wr * nr, 1))
+    return np.maximum(dl.max(1), dr.max(1)), way
+
+
+def _clearing_shift(pts, caps, idx, base, reach=6.0, ndir=60, steps=8):
+    """For frames idx already shifted by base (len(idx), 3): the shortest extra shift that clears them, searched over
+    ndir directions (Fibonacci sphere) by bisection up to `reach` cm; frames nothing clears get the best found."""
+    np = rt._np()
+    g = np.arange(ndir) + 0.5
+    phi, th = np.arccos(1 - 2 * g / ndir), np.pi * (1 + 5 ** 0.5) * g
+    dirs = np.stack([np.cos(th) * np.sin(phi), np.sin(th) * np.sin(phi), np.cos(phi)], 1)
+    best, best_len = np.zeros((len(idx), 3)), np.full(len(idx), np.inf)
+    for u in dirs:
+        far, _ = _overlap(pts, caps, idx, base + u * reach)
+        if not (far <= OVERLAP_TOL).any():
+            continue
+        lo, hi = np.zeros(len(idx)), np.full(len(idx), reach)
+        for _ in range(steps):
+            mid = (lo + hi) / 2
+            dd, _ = _overlap(pts, caps, idx, base + u[None] * mid[:, None])
+            clear = dd <= OVERLAP_TOL
+            hi, lo = np.where(clear, mid, hi), np.where(clear, lo, mid)
+        length = np.where(far <= OVERLAP_TOL, hi + OVERLAP_MARGIN, np.inf)
+        take = length < best_len
+        best[take], best_len[take] = u * length[take, None], length[take]
+    return best
+
+
+def hand_overlap(anim, fix=True, signs=None, chunk=400):
+    """Report (and with fix, remove) one hand going through the other, moving only the wrists apart (see above).
+    signs: [(label, blend-in start, formed start, formed end, blend-out end)] for a per-letter report.
+    Returns dict(before=depth per frame, after=depth per frame, moved={'l','r': cm per frame})."""
+    np = rt._np()
+    from scipy.ndimage import gaussian_filter1d
+    body = rt._body()
+    frames = rt._frames(anim, body.hand_bones)
+    fps = frames['_fps']
+    chain = {s: rt._chain(frames, s, {b: frames['_local'][b][0] for b in rt._ARMS[s][1:]}) for s in 'lr'}
+    rel = {s: rt._hand_rel(frames, s, body.hands[s]) for s in 'lr'}
+    pts = {s: rt._hand_pts(rel[s], chain[s]) for s in 'lr'}
+    caps = {s: _hand_capsules(frames, s, body.hands[s], pts[s]) for s in 'lr'}
+    K = len(pts['l'])
+    near = np.nonzero(np.linalg.norm(chain['l'][2][1] - chain['r'][2][1], axis=1) < OVERLAP_NEAR)[0]
+
+    def measure(d):
+        depth, way = np.full(K, -np.inf), np.zeros((K, 3))
+        for i in range(0, len(near), chunk):
+            idx = near[i:i + chunk]
+            depth[idx], way[idx] = _overlap(pts, caps, idx, d[idx])
+        return depth, way
+
+    before, _ = measure(np.zeros((K, 3)))
+    d = np.zeros((K, 3))
+    if fix and (before > OVERLAP_TOL).any():
+        hold = max(1, int(round(OVERLAP_HOLD * fps)))
+        need = np.zeros((K, 3))
+        for _round in range(8):
+            for _it in range(12):                      # per frame: step out along the separating direction
+                depth, way = measure(need)
+                bad = depth > OVERLAP_TOL
+                if not bad.any():
+                    break
+                need[bad] += way[bad] * (depth[bad] - OVERLAP_TOL + OVERLAP_MARGIN)[:, None]
+            depth, _ = measure(need)
+            bad = np.nonzero(depth > OVERLAP_TOL)[0]
+            if len(bad):                               # hooked fingers: no single way out; search for the shortest
+                need[bad] += _clearing_shift(pts, caps, bad, need[bad])
+            # Over time: each frame takes the largest push within +-hold, then a Gaussian ease.
+            mag = np.linalg.norm(need, axis=1)
+            held, hm = need.copy(), mag.copy()
+            for o in range(-hold, hold + 1):
+                sh = np.roll(need, o, 0)
+                sm = np.roll(mag, o, 0)
+                if o > 0:
+                    sm[:o] = 0
+                elif o < 0:
+                    sm[o:] = 0
+                take = sm > hm
+                held[take], hm[take] = sh[take], sm[take]
+            d = gaussian_filter1d(held, OVERLAP_EASE * fps, axis=0, mode='nearest')
+            depth, _ = measure(d)
+            if not (depth > OVERLAP_TOL).any():
+                break
+            need = d.copy()                            # the eased push left some frames short: grow from there
+    final = chain
+    if fix and np.abs(d).max() > 1e-4:
+        moved_frames = np.nonzero(np.linalg.norm(d, axis=1) > 1e-4)[0]
+        apart = {}
+        for s, sg in (('l', 0.5), ('r', -0.5)):
+            new = [(R.copy(), t.copy()) for R, t in chain[s]]
+            part = rt._ik(rt._arm_at(chain[s], moved_frames), sg * d[moved_frames])
+            for j, (R, t) in enumerate(part):
+                new[j][0][moved_frames], new[j][1][moved_frames] = R, t
+            apart[s] = new
+        # Moving the hands apart can take one into her body: the body pass again on top (close wrists share its push,
+        # so the hands keep their relation; rule 1: never inside her).
+        res, _ = rt._fix_hands(body, frames, apart, rel)
+        final = {s: res[s][2] for s in 'lr'}
+        print('     body after the hands moved apart: left %.1f cm -> %.1f, right %.1f cm -> %.1f (deepest)' % (
+            max(0.0, res['l'][0].max()), max(0.0, res['l'][1].max()), max(0.0, res['r'][0].max()), max(0.0, res['r'][1].max())))
+        local = {}
+        for s in 'lr':
+            local.update(rt._local_rot(frames, s, final[s]))
+        rt._write_arms(anim, frames, local, 'ISL hand overlap fix')
+    # The result as written: hands only translate (rotation and fingers kept), so points and capsules shift rigidly.
+    shift = {s: final[s][2][1] - chain[s][2][1] for s in 'lr'}
+    pts = {s: pts[s] + shift[s][:, None] for s in 'lr'}
+    caps = {s: [(A + shift[s], B + shift[s], r) for A, B, r in caps[s]] for s in 'lr'}
+    after, _ = measure(np.zeros((K, 3)))
+    moved = {s: np.linalg.norm(shift[s], axis=1) for s in 'lr'}
+
+    def stats(x):
+        bad = x > OVERLAP_TOL
+        i = int(np.argmax(x))
+        return '%5.1f%% of frames > %.1f cm, deepest %.1f cm at %.2f s' % (100 * bad.mean(), OVERLAP_TOL, max(0.0, x[i]), i / fps)
+    print('  %s hand through hand before: %s' % (anim.get_name(), stats(before)))
+    print('  %s hand through hand after:  %s' % (anim.get_name(), stats(after)))
+    for s in 'lr':
+        m = moved[s]
+        if (m > 0.05).any():
+            print('     %s wrist moved: max %.1f cm, p95 of moved frames %.1f cm, in %.1f%% of frames (rotation, fingers untouched)' % (
+                'left' if s == 'l' else 'right', m.max(), np.percentile(m[m > 0.05], 95), 100 * np.mean(m > 0.05)))
+    if signs:
+        for label, t_in, t0, t1, t_out in signs:
+            a, b = int(t_in * fps), min(K, int(t_out * fps) + 1)
+            if b > a:
+                print('     %-18s before %4.1f cm, after %4.1f cm; wrists moved max L %.1f, R %.1f cm' % (
+                    label, max(0.0, before[a:b].max()), max(0.0, after[a:b].max()), moved['l'][a:b].max(), moved['r'][a:b].max()))
+    return dict(before=before, after=after, moved=moved, capsules={s: [r for _, _, r in caps[s]] for s in 'lr'})
 
 
 def build_sign_sequence(take, anim, blocks, length):
