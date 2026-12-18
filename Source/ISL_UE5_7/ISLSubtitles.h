@@ -20,6 +20,8 @@ struct FISLScheduledSign
 	double SendTime = 0.0;
 	float Speed = 1.f;
 	int32 SubtitleIndex = INDEX_NONE;
+	/** The offline planner already applied the catch-up rate. */
+	bool bPrepared = false;
 };
 
 /**
@@ -41,13 +43,18 @@ namespace ISLSubtitles
 	/** The sign name the extension sends for a subtitle word: lower case, letters and digits only. */
 	ISL_UE5_7_API FString ToSignName(const FString& Word);
 
-	/** A gloss line's words as sign names: contractions the gloss splits are joined when that sign exists
-	 *  ("i m" -> im), and number words become digits when only the digit has a sign. */
+	/** Resolve demo gloss to available names. A missing word needs all of its letters or digits. */
 	ISL_UE5_7_API TArray<FString> ToSignNames(TConstArrayView<FString> Words, TFunctionRef<float(const FString&)> GetDuration);
+
+#if !UE_BUILD_SHIPPING
+	/** Read a local review draft into temporary arrays. Discard both on failure. */
+	bool ReadDraft(const FString& Content, TFunctionRef<bool(const FString&, const FString&)> MatchesClip,
+		TArray<FISLSubtitle>& Subtitles, TArray<FISLScheduledSign>& Signs);
+#endif
 
 	/**
 	 * Computes each sign's send time and speed: each block's signs are sped up to fit between its start and
-	 * the next block's start. GetDuration returns a sign's length at speed 1, or 0 if it is unknown (counted as 1 s).
+	 * the next block's start. Unresolved words invalidate the entire test schedule.
 	 */
 	ISL_UE5_7_API TArray<FISLScheduledSign> Schedule(TConstArrayView<FISLSubtitle> Subtitles, TFunctionRef<float(const FString&)> GetDuration);
 }

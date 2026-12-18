@@ -4,6 +4,9 @@
 #include "ISLSubtitles.h"
 
 #include "Internationalization/Regex.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 
 namespace ISLSubtitles
 {
@@ -52,7 +55,9 @@ namespace ISLSubtitles
 					Body.Add(MoveTemp(Line));
 				}
 			}
-			if (Stamps.IsValidIndex(Block + 1) && !Body.IsEmpty() && Body.Last().IsNumeric())
+			// A numeric line separated from the next timestamp by a blank is dialogue.
+			if (Stamps.IsValidIndex(Block + 1) && Body.Num() > 1 && Body.Last().IsNumeric()
+				&& !Lines[Stop - 1].TrimStartAndEnd().IsEmpty())
 			{
 				Body.Pop();		// the next block's number
 			}
@@ -75,6 +80,109 @@ namespace ISLSubtitles
 		return Subtitles;
 	}
 
+#if !UE_BUILD_SHIPPING
+	namespace
+	{
+		using FValues = TArray<TSharedPtr<FJsonValue>>;
+
+		const FJsonObject* AsObject(const TSharedPtr<FJsonValue>& Value)
+		{
+			return Value.IsValid() && Value->Type == EJson::Object ? Value->AsObject().Get() : nullptr;
+		}
+
+		bool ReadMillis(const FJsonObject& Object, const TCHAR* Field, double& Value)
+		{
+			return Object.TryGetNumberField(Field, Value) && Value >= 0 && Value <= 86400000
+				&& Value == static_cast<int32>(Value);
+		}
+	}
+
+	// Local author preview only. Consume the prepared keys without a second word-matching pass.
+	bool ReadDraft(const FString& Content, TFunctionRef<bool(const FString&, const FString&)> MatchesClip,
+		TArray<FISLSubtitle>& Subtitles, TArray<FISLScheduledSign>& Signs)
+	{
+		TSharedPtr<FJsonObject> Root;
+		const FValues* Cues = nullptr;
+		const TSharedPtr<FJsonObject>* Targets = nullptr;
+		FString Schema, Status, Origin;
+		double Offset, Count;
+		bool bChecked = false;
+		if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Content), Root) || !Root.IsValid()
+			|| !Root->TryGetStringField(TEXT("schema"), Schema) || Schema != TEXT("signsaathi.lesson.v1")
+			|| !Root->TryGetStringField(TEXT("status"), Status) || Status != TEXT("draft")
+			|| !Root->TryGetStringField(TEXT("glossOrigin"), Origin) || Origin != TEXT("interpreter_manual")
+			|| !Root->TryGetBoolField(TEXT("editorChecked"), bChecked) || !bChecked
+			|| !Root->TryGetObjectField(TEXT("targets"), Targets) || !Targets->IsValid()
+			|| !Root->TryGetArrayField(TEXT("cues"), Cues) || Cues->IsEmpty() || Cues->Num() > 10000
+			|| !ReadMillis(*Root, TEXT("offsetMs"), Offset)
+			|| !Root->TryGetNumberField(TEXT("eventCount"), Count) || Count <= 0 || Count > 50000)
+		{
+			return false;
+		}
+
+		TSet<FString> Validated;
+		double LastCueEnd = Offset, LastEventEnd = 0;
+		for (const auto& CueValue : *Cues)
+		{
+			const FJsonObject* Cue = AsObject(CueValue);
+			const FValues *Units = nullptr, *Issues = nullptr;
+			double Start, End;
+			FString Gloss;
+			if (!Cue || !ReadMillis(*Cue, TEXT("startMs"), Start) || !ReadMillis(*Cue, TEXT("endMs"), End)
+				|| Start < LastCueEnd || End <= Start || !Cue->TryGetStringField(TEXT("glossText"), Gloss)
+				|| Gloss.IsEmpty() || Gloss.Len() > 4096
+				|| !Cue->TryGetArrayField(TEXT("issues"), Issues) || !Issues->IsEmpty()
+				|| !Cue->TryGetArrayField(TEXT("units"), Units) || Units->IsEmpty() || Units->Num() > 4096)
+			{
+				return false;
+			}
+			FISLSubtitle& Subtitle = Subtitles.AddDefaulted_GetRef();
+			Subtitle.Start = (Start - Offset) / 1000.0;
+			Subtitle.End = (End - Offset) / 1000.0;
+			Subtitle.Text = TEXT("[Draft] ") + Gloss;
+			LastCueEnd = End;
+			for (const auto& UnitValue : *Units)
+			{
+				const FJsonObject* Unit = AsObject(UnitValue);
+				const FValues *Events = nullptr, *Keys = nullptr;
+				FString Kind;
+				if (!Unit || !Unit->TryGetStringField(TEXT("kind"), Kind) || Kind == TEXT("unresolved")
+					|| !Unit->TryGetArrayField(TEXT("events"), Events) || !Unit->TryGetArrayField(TEXT("keys"), Keys)
+					|| Events->Num() != Keys->Num() || Events->Num() > 99 || Events->IsEmpty() != (Kind == TEXT("exempt")))
+				{
+					return false;
+				}
+				for (int32 I = 0; I < Events->Num(); ++I)
+				{
+					const FJsonObject* Event = AsObject((*Events)[I]);
+					double At, Finish, Rate;
+					FString Key, Label, Target;
+					if (Signs.Num() >= Count || !Event || !ReadMillis(*Event, TEXT("atMs"), At)
+						|| !ReadMillis(*Event, TEXT("endMs"), Finish) || At < LastEventEnd || At < Start - Offset || Finish <= At
+						|| !Event->TryGetNumberField(TEXT("rate"), Rate) || !(Rate >= 1 && Rate <= 1.5)
+						|| !Event->TryGetStringField(TEXT("key"), Key) || Key.IsEmpty() || Key.Len() > 128
+						|| !(*Keys)[I]->TryGetString(Label) || Key != ToSignName(Label)
+						|| !(*Targets)->TryGetStringField(Key, Target))
+					{
+						return false;
+					}
+					if (!Validated.Contains(Key))
+					{
+						if (!MatchesClip(Key, Target))
+						{
+							return false;
+						}
+						Validated.Add(Key);
+					}
+					Signs.Add({Key, At / 1000.0, static_cast<float>(Rate), Subtitles.Num() - 1, true});
+					LastEventEnd = Finish;
+				}
+			}
+		}
+		return Signs.Num() == Count;
+	}
+#endif
+
 	TArray<FString> ToSignNames(TConstArrayView<FString> Words, TFunctionRef<float(const FString&)> GetDuration)
 	{
 		static const TMap<FString, FString> NumberWords = {
@@ -83,6 +191,23 @@ namespace ISLSubtitles
 			{ TEXT("eight"), TEXT("8") }, { TEXT("nine"), TEXT("9") }, { TEXT("ten"), TEXT("10") }, { TEXT("hundred"), TEXT("100") },
 			{ TEXT("thousand"), TEXT("1000") } };
 
+		// Do not strip a non-Latin letter or a numeric separator to produce a different word.
+		for (const FString& Word : Words)
+		{
+			if (Word.Len() > 128)
+			{
+				return {};
+			}
+			for (int32 I = 0; I < Word.Len(); ++I)
+			{
+				const TCHAR Ch = Word[I];
+				if ((Ch > 127 && Ch != 0x2019) || (I + 1 < Word.Len() && FChar::IsDigit(Word[I + 1])
+					&& !FChar::IsAlnum(Ch)))
+				{
+					return {};
+				}
+			}
+		}
 		TArray<FString> Names;
 		for (int32 Index = 0; Index < Words.Num(); ++Index)
 		{
@@ -93,7 +218,9 @@ namespace ISLSubtitles
 				static const TSet<FString> ContractionTails = { TEXT("s"), TEXT("m"), TEXT("re"), TEXT("ve"), TEXT("ll"), TEXT("t"), TEXT("d") };
 				const FString Next = ToSignName(Words[Index + 1]);
 				const FString Joined = Name + Next;
-				if (ContractionTails.Contains(Next) && GetDuration(Joined) > 0.f)
+				const bool bTeachingSplit = (Name == TEXT("it") && Next == TEXT("s"))
+					|| (Name == TEXT("we") && Next == TEXT("re"));
+				if (!bTeachingSplit && ContractionTails.Contains(Next) && GetDuration(Joined) > 0.f)
 				{
 					Names.Add(Joined);
 					++Index;
@@ -104,9 +231,29 @@ namespace ISLSubtitles
 			{
 				Name = *Digit;
 			}
-			if (!Name.IsEmpty())
+			if (Name.IsEmpty())
+			{
+				return {};
+			}
+			if (GetDuration(Name) > 0.f)
 			{
 				Names.Add(MoveTemp(Name));
+			}
+			else
+			{
+				if (Name.Len() > 99)
+				{
+					return {};
+				}
+				for (const TCHAR Ch : Name)
+				{
+					const FString Letter = FString::Chr(Ch);
+					if (!(GetDuration(Letter) > 0.f))
+					{
+						return {};
+					}
+					Names.Add(Letter);
+				}
 			}
 		}
 		return Names;
@@ -135,6 +282,10 @@ namespace ISLSubtitles
 			const int32 NumWords = Names.Num();
 			if (NumWords == 0)
 			{
+				if (!Subtitle.Words.IsEmpty())
+				{
+					return {};
+				}
 				continue;
 			}
 
@@ -147,7 +298,11 @@ namespace ISLSubtitles
 			for (const FString& Name : Names)
 			{
 				const float Duration = GetDuration(Name);
-				Durations.Add(Duration > 0.f ? Duration : 1.f);
+				if (!(Duration > 0.f))
+				{
+					return {};
+				}
+				Durations.Add(Duration);
 				TotalDuration += Durations.Last();
 			}
 

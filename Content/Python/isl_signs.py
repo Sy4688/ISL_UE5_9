@@ -846,7 +846,8 @@ def bake(segments, out_path, length_s, clip_paths, fps=None, template=None, stea
 def load_index():
     if not os.path.exists(INDEX_FILE):
         return {}
-    return json.load(open(INDEX_FILE, encoding='utf-8'))
+    with open(INDEX_FILE, encoding='utf-8') as stream:
+        return json.load(stream)
 
 
 def save_index(index):
@@ -911,17 +912,13 @@ def _reload(mod):
     return importlib.reload(mod)
 
 
-def plan_lesson(take='Video7', youtube_id='aN1dAHdHsLg'):
-    """Read the lesson's SRT and plan its gloss: (blocks, signs, report, segments, length, video, srt)."""
-    import isl_schedule as S
-    _reload(S)
-    video, srt = rt.find_lesson(youtube_id)
-    blocks = S.read_srt(srt)
-    m, paths = marks()
-    signs, report = S.plan(blocks, m)
-    segs = S.segments(signs)
-    length = max(blocks[-1][1], segs[-1][2]) + 1.0
-    return dict(blocks=blocks, signs=signs, report=report, segments=segs, length=length, video=video, srt=srt, paths=paths)
+def plan_lesson(take='Video7', youtube_id='aN1dAHdHsLg', *, bounds=None):
+    """Plan the paired dataset lesson. Bounds are inclusive, one-based cue positions for review."""
+    matches = [row for row in lessons() if row[2] == youtube_id]
+    if len(matches) != 1 or not all(matches[0][3:]):
+        raise ValueError('Expected a single dataset lesson with a subtitle and a local video')
+    n, _, _, srt, video = matches[0]
+    return plan_srt(srt, video, mode='bilingual', number=n, bounds=bounds)
 
 
 def sign_lesson(take='Video7', youtube_id='aN1dAHdHsLg', clipping=True, sequence=True):
@@ -942,11 +939,13 @@ def write_plan(take, p):
     out = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), 'Signs')
     os.makedirs(out, exist_ok=True)
     path = os.path.join(out, '%s_plan.json' % take)
-    json.dump(dict(srt=p['srt'], video=p['video'], length=p['length'],
+    record = dict(srt=p['srt'], video=p['video'], length=p['length'], lesson=p.get('lesson'),
                    signs=[dict(key=s.key, word=s.word, kind=s.kind, block=s.block, t0=s.t0, t1=s.t1, rate=s.rate) for s in p['signs']],
                    blocks=[dict(start=b[0], end=b[1], english=b[2], gloss=b[3], **{k: v for k, v in r.items() if k not in ('block', 'start')})
                            for b, r in zip(p['blocks'], p['report'])],
-                   segments=p['segments']), open(path, 'w', encoding='utf-8'), indent=1)
+                   segments=p['segments'])
+    with open(path, 'w', encoding='utf-8') as stream:
+        json.dump(record, stream, indent=1)
     return path
 
 
@@ -1176,14 +1175,16 @@ def lessons():
     one more than the dataset number (dataset 06 = Video7), as the Rokoko takes are."""
     import glob
     out = []
-    for line in open(os.path.join(DATASET, 'Video Links.txt'), encoding='utf-8', errors='replace'):
+    with open(os.path.join(DATASET, 'Video Links.txt'), encoding='utf-8-sig') as stream:
+        lines = stream.readlines()
+    for line in lines:
         m = re.match(r'\s*(\d+)\s*-\s*\S*/([\w-]{11})', line)
         if not m:
             continue
         n, yid = int(m.group(1)), m.group(2)
         srt = glob.glob(os.path.join(DATASET, 'SRT Files', '%02d - *.srt' % n))
         vid = [p for p in glob.glob(os.path.join(DATASET, 'Videos', '*.mp4')) if '[%s]' % yid in os.path.basename(p)]
-        out.append((n, 'Video%d' % (n + 1), yid, srt[0] if srt else None, vid[0] if vid else None))
+        out.append((n, 'Video%d' % (n + 1), yid, srt[0] if len(srt) == 1 else None, vid[0] if len(vid) == 1 else None))
     return out
 
 
@@ -1208,16 +1209,18 @@ def import_lesson_audio(take, video):
     rt._tools().import_asset_tasks([task])
 
 
-def plan_srt(srt, video=None):
-    """plan_lesson for an SRT path."""
+def plan_srt(srt, video=None, *, mode, number=None, bounds=None, protect=(), gloss_file=None):
+    """Plan explicitly identified manual gloss against selected animation clips installed in this editor."""
     import isl_schedule as S
+    import isl_lesson as L
     _reload(S)
-    blocks = S.read_srt(srt)
-    m, paths = marks()
-    signs, report = S.plan(blocks, m)
-    segs = S.segments(signs)
-    length = max(blocks[-1][1], segs[-1][2]) + 1.0
-    return dict(blocks=blocks, signs=signs, report=report, segments=segs, length=length, video=video, srt=srt, paths=paths)
+    _reload(L)
+    m, paths = L.dictionary(load_index(), eal.does_asset_exist)
+    p = L.require_complete(L.prepare(srt, m, mode, number, bounds, protect, gloss_file))
+    segs = S.segments(p['signs'])
+    length = max(p['blocks'][-1][1], segs[-1][2]) + 1.0
+    p.update(segments=segs, length=length, video=video, srt=str(srt), paths=paths)
+    return p
 
 
 def sign_all(log=print, only=None, redo=False, limit=None):
@@ -1226,7 +1229,8 @@ def sign_all(log=print, only=None, redo=False, limit=None):
     import time
     import isl_schedule as S
     done = []
-    newest = max(os.path.getmtime(S.__file__), os.path.getmtime(INDEX_FILE))
+    import isl_lesson as L
+    newest = max(os.path.getmtime(path) for path in (S.__file__, L.__file__, INDEX_FILE, __file__))
     for n, take, yid, srt, video in lessons():
         if only and take not in only:
             continue
@@ -1234,7 +1238,8 @@ def sign_all(log=print, only=None, redo=False, limit=None):
             log('%s: no %s, skipped' % (take, 'SRT' if not srt else 'video'))
             continue
         plan_file = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), 'Signs', '%s_plan.json' % take)
-        if not redo and os.path.exists(plan_file) and os.path.getmtime(plan_file) > newest and                 eal.does_asset_exist('%s/LS_%s_Signs' % (lesson_folder(take), take)):
+        if (not redo and os.path.exists(plan_file) and os.path.getmtime(plan_file) > max(newest, os.path.getmtime(srt))
+                and eal.does_asset_exist('%s/LS_%s_Signs' % (lesson_folder(take), take))):
             log('%s: already done' % take)
             done.append(take)
             continue
@@ -1245,8 +1250,8 @@ def sign_all(log=print, only=None, redo=False, limit=None):
             limit -= 1
         t = time.time()
         try:
+            p = plan_srt(srt, video, mode='bilingual', number=n)
             import_lesson_audio(take, video)
-            p = plan_srt(srt, video)
             anim = bake(p['segments'], '%s/A_%s_Signs' % (lesson_folder(take), take), p['length'], p['paths'])
             fix_baked_clipping(anim)
             build_sign_sequence(take, anim, p['blocks'], p['length'])

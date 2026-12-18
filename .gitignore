@@ -38,3 +38,6 @@ Build/**/FileOpenOrder/
 
 # Lesson videos and SRTs copied in for the handover (originals: SignSaathi/Dataset)
 /Dataset/
+
+# Per-PC paths for the Python tools (overrides Config/SignSaathiPaths.json; made by Tools/Setup-Clone.ps1)
+Config/SignSaathiPaths.local.json

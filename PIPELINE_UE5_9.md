@@ -46,7 +46,7 @@ Rules (all from `CLAUDE.md` section 2 plus her own decisions; make each a memory
 4. **One constant height and smooth motion** (Saranya, 2026-12-06 and 2026-12-15). Bake with `steady_height=True`;
    keep `HEAD_KEEP = 0.4` of the head movement (0 made her look stiff).
 5. **Work in `C:\Users\saran\Unreal Projects\ISL_UE5_9`.** Never in a `… 5.9` copy made by the launcher (see 4.1).
-6. **Plan big jobs to a file first** (`Saved/Temp/<job>_plan_<date>.md`), then execute. Review at checkpoints.
+6. **Plan big jobs to a file first** (`Docs/plans/<job>_plan_<date>.md`, tracked in git), then execute. Review at checkpoints.
 7. **Ask before every git commit and push.** Commit only files you changed (Unreal edits `.vsconfig` by itself; leave it).
 8. Sign gloss literally (only matters for lessons, see `CLAUDE.md` 2.3).
 
@@ -63,7 +63,7 @@ Rules (all from `CLAUDE.md` section 2 plus her own decisions; make each a memory
 | 5 | Build settings | both `Source/*.Target.cs` use `BuildSettingsVersion.V8` and `EngineIncludeOrderVersion.Unreal5_9` |
 | 6 | EngineWire | **disabled** (`Plugins/EngineWire/EngineWire.uplugin.disabled`): it doesn't compile on 5.9. Use the engine's built-in MCP |
 | 7 | Python packages | numpy and scipy are in `Intermediate/PipInstall` (installed on first open). Don't add sys.path hacks |
-| 8 | `Config/SignSaathiPaths.json` | `ffmpeg` = `C:/Users/saran/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe` (ffprobe next to it); `dataset` = `Dataset` |
+| 8 | `Config/SignSaathiPaths.json` + `.local.json` | shared: `dataset` = `Dataset`. Your PC's `ffmpeg` (ffprobe next to it) goes in `Config/SignSaathiPaths.local.json` (ignored by git; `Tools/Setup-Clone.ps1` writes it). Saranya's: `C:/Users/saran/AppData/Local/Microsoft/WinGet/Links/ffmpeg.exe` |
 | 9 | Level | **Main** must be the open level (Vivian, StudioCam, studio lights). `build_sign_sequence` fails without it |
 | 10 | MCP | see 2.1 |
 
@@ -92,7 +92,7 @@ This is what produced `C:\Users\saran\OneDrive\Desktop\MoCap Internship\A_mixamo
 
 ### Step 0. Plan file
 
-Write `Saved/Temp/<take>_plan_<date>.md` (goal, input, output, steps, checks). Tick steps off with results as you go.
+Write `Docs/plans/<take>_plan_<date>.md` (goal, input, output, steps, checks). Tick steps off with results as you go.
 
 ### Step 1. Inspect the FBX
 
@@ -330,7 +330,7 @@ except Exception:
 Change `TAKE`, `FBX` and the log name. Output goes to the log, not the MCP reply (`CLAUDE.md` 8: long calls lose output).
 
 ```python
-"""<Take>: <fbx name> as its own video (plan: Saved/Temp/<take>_plan_<date>.md).
+"""<Take>: <fbx name> as its own video (plan: Docs/plans/<take>_plan_<date>.md).
 Paul's word-clip workflow (CLAUDE.md 5.2) through isl_signs.sign_one_clip."""
 import importlib, io, os, sys, time, traceback
 import unreal

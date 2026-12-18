@@ -136,7 +136,7 @@ public:
 	/**
 	 * Plays a gloss .srt file the way the Chrome extension plays it alongside a YouTube video: the same send times
 	 * and speeds (speed-calculator.js), sent through OnMessageReceived on this world's clock. No browser needed.
-	 * @param FilePath     The .srt file; empty uses TestSubtitleFile.
+	 * @param FilePath     Prepared gloss SRT or, in development builds, a local review JSON. Empty uses TestSubtitleFile.
 	 * @param StartSeconds Video time to start from.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "ISL|Test")
@@ -334,6 +334,8 @@ private:
 
 	/** Schedules Subtitles as the extension would and starts sending their signs from StartSeconds. */
 	bool StartSubtitleTest(TArray<FISLSubtitle>&& Subtitles, float StartSeconds, const FString& Source);
+	bool StartSignSchedule(TArray<FISLSubtitle>&& Subtitles, TArray<FISLScheduledSign>&& Schedule,
+		float StartSeconds, const FString& Source);
 	void UpdateSubtitleTest();
 	double GetTestVideoTime() const;
 	void UpdateDebugText() const;

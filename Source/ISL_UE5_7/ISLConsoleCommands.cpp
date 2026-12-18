@@ -95,7 +95,7 @@ namespace
 
 	FAutoConsoleCommandWithWorldAndArgs SrtCommand(
 		TEXT("ISL.Srt"),
-		TEXT("Sign a gloss .srt file the way the Chrome extension does with its YouTube video: ISL.Srt [file.srt] [start seconds]. ")
+		TEXT("Test prepared gloss or preview a development review draft: ISL.Srt [file.srt or draft.json] [start seconds]. ")
 		TEXT("Without a file it plays the controller's TestSubtitleFile."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{

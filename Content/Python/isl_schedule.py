@@ -78,7 +78,8 @@ def _sec(h, m, s, ms):
 def read_srt(path):
     """[(start, end, english, gloss)]. Blocks are found by their timestamp line, so a missing blank line between two
     blocks does no harm. A block with one text line counts it as the gloss (the older gloss-only SRTs)."""
-    text = open(path, encoding='utf-8-sig', errors='replace').read().replace('\r', '')
+    with open(path, encoding='utf-8-sig', errors='replace') as stream:
+        text = stream.read().replace('\r', '')
     lines = text.split('\n')
     idx = [i for i, l in enumerate(lines) if _STAMP.search(l)]
     out = []
@@ -222,16 +223,24 @@ def _abbreviate(m, spelled, full=FULL_SPELLINGS, short=SHORT_WORD):
     return out
 
 
-def plan(blocks, index, lag=LAG):
+def plan(blocks, index, lag=LAG, *, resolved=None):
     """blocks: read_srt output. index: {key: (motion start, sign start, sign end, motion end, length)}.
     Returns (signs, report): signs with t0/t1/rate set, report per block."""
+    if resolved is not None and len(resolved) != len(blocks):
+        raise ValueError('One resolved group list per subtitle required')
     keys = set(index)
     groups = []
     spelled = {}
     for b, (start, end, english, gloss) in enumerate(blocks):
-        m = _abbreviate(match(gloss, keys), spelled)
+        m = resolved[b] if resolved is not None else _abbreviate(match(gloss, keys), spelled)
         signs = [Sign(k, kind, w, index[k], b) for w, k, kind in m if k]
         groups.append((start, end, signs, m))
+    # Precompute the next signed cue once instead of slicing the remaining lesson at each cue.
+    following, nxt = [None] * len(groups), None
+    for g in reversed(range(len(groups))):
+        following[g] = nxt
+        if groups[g][2]:
+            nxt = groups[g]
     report = []
     cursor = -1e9          # earliest lesson time the next core may start
     prev, rate_prev = None, 1.0
@@ -241,7 +250,7 @@ def plan(blocks, index, lag=LAG):
             continue
         want = start + lag
         # The next block that has signs: this block may run on until it wants to start.
-        nxt = next((gg for gg in groups[g + 1:] if gg[2]), None)
+        nxt = following[g]
         until = (nxt[0] + lag) if nxt else max(end, want + 60.0)
         first_gap = _travel(prev, signs[0]) if prev else 0.0
         t = max(want, cursor + first_gap) if prev else want
