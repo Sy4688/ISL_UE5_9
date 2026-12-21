@@ -1,5 +1,7 @@
 # SignSaathi
 
+> **Video 7 (Vivian)** - Follow the [approved lesson workflow](Docs/plans/video7_vivian.md) for the gloss clock, new alphabet, A and HE/SHE contacts, mouth cues, board, bubbles, preview and final render. Apply these exceptions only to this lesson.
+
 A Windows desktop project for learning from video lessons with an Indian Sign Language (ISL) avatar. Paul Andrew S and Tarun R started the work at SSN College of Engineering. Saranya and collaborators are continuing it on Unreal Engine 5.9.
 
 **Start here** · [Master plan and next task](Docs/plans/00_master_plan_2026-12-18.md) · [Manager brief](Docs/Brief.html) · [Project audit](Docs/Audit.md) · [Agent handoff](AGENTS.md)

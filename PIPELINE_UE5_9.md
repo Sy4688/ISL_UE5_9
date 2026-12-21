@@ -1,5 +1,7 @@
 # SignSaathi on Unreal Engine 5.9: one-FBX sign render pipeline (for Claude)
 
+> **Video 7 (Vivian)** - Follow the [approved lesson workflow](Docs/plans/video7_vivian.md) for the gloss clock, new alphabet, A and HE/SHE contacts, mouth cues, board, bubbles, preview and final render. Apply these exceptions only to this lesson.
+
 > **To the Claude reading this.** This file was written on 2026-12-17 from the session that rendered the letter **A**
 > (`A_mixamo.fbx` → `A_mixamo_Vivian_render.mp4`) on **UE 5.9** on 2026-12-15. It tells you how to set up the same
 > pipeline and run it for any new trainer FBX. It is a companion to Paul's handover, **`CLAUDE.md`** (in this same
