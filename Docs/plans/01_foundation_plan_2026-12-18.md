@@ -1,6 +1,6 @@
 # 01 · Make the project reproducible
 
-> **Video 7 (Vivian)** - Follow the [approved lesson workflow](video7_vivian.md) for the gloss clock, new alphabet, A and HE/SHE contacts, mouth cues, board, bubbles, preview and final render. Apply these exceptions only to this lesson.
+> **Video 7 (Vivian)** - Follow the [approved lesson workflow](video7_vivian.md) for the gloss clock, new alphabet, A and HE/SHE contacts, [REMEMBER and partial renders](video7_vivian.md#approved-remember-correction-and-selective-rendering), mouth cues, board, bubbles, preview and final render. Apply these exceptions only to this lesson.
 
 **Owner** — repository maintainer with the animation owner. **Entry** — current checkout and read access to editor and Git. **Exit G1** — the same small approved lesson resolves in the working checkout and a clean clone. Both can run on the development PC. Covers A1, A3, A9 and A17. [Sequence and gates](00_master_plan_2026-12-18.md).
 

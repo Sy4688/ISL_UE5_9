@@ -27,3 +27,29 @@ Paul's side-by-side composition keeps the teacher at left (840×472), Vivian at 
 ## Verification and limits
 
 The local corrected bake measured zero hand penetration into the body and max hand overlap 0.2992 cm. Forearm depths over 1 cm occurred in 1.3% left and 0.4% right, upper arms 14.0% left and 12.8% right. Right wrist drift from sleeve correction was below 0.00004 cm. These are geometry checks for this bake only. Review skin contact and meaning on screen. A rebuilt take requires fresh evidence. No desktop gate is closed by this job.
+
+## Approved REMEMBER correction and selective rendering
+
+The current local final is **Saved/MovieRenders/NEW_VIDEO_7_RENDERED_REMEMBER.mp4**. The earlier delivery remains the base for this correction. For subsequent changes start from the latest approved animation and account for all earlier frame replacements. Reusing only the original delivery would lose these four edits.
+
+### Movement
+
+At about 0:24, 1:25, 1:47 and 4:23 Vivian raises her left hand above the crown, eases down for one gentle pat on the hair, then rebounds before the next sign. The old capture went through the forehead. Keep the recorded finger shapes, right arm, head, expression and cue times. On a duplicate use RAW evaluation with Vivian’s target mesh. Transform the sampled hand skin points into the moving head frame. Rotate the wrist as a unit, set the height from the lowest hand points over the crown and ease in and out of the two-bone IK solution. Keep sleeve correction to elbow swing. Refit to other recordings rather than copying Video 7 frame numbers.
+
+The local reference is /Game/Signs/Video7Pat/A_Video7Pat_Signs with LS_Video7Pat_Signs. It derives from A_Video7Pronouns_SignsSleeve. Private driver names below have the Saved/Temp/NewVideo7Rendered_ prefix. Inspect patFit.py, patOne.py (motion only), patRanges.py (corrected preview ranges), patVerify.py, patFinal.py and patEncodeFinal.py. Never execute an old driver against a used destination. The first patOne render used the wrong range units. Use patRanges for both passes. The contact fit used a head-relative ellipsoid centred at (0, 1, 4) cm with radii (8.7, 10, 12.5) cm and a roughly 2.5–2.8 cm lift. This is a guide for this mesh. Check the hair visually because body clearance alone missed the original error.
+
+### Replace only the changed intervals
+
+1. Retain the full original PNG set, caption ASS, lesson source, approved MP4, sign plan and corrected sequence. Verify matching clocks, camera, lighting, hair, layout and source. If they differ or frames are missing, use a full render. Work in a new folder per pass and check queue ownership. All ranges below are zero-based, end exclusive, on the raw 30 fps PNG clock **before** removing the eight startup frames.
+2. Read each REMEMBER t0 and t1 from Saved/Signs/NewVideo7Rendered_plan.json. Render from round(30 × t0) − 30 through round(30 × t1) + 24 exclusive. In the existing isl_signs.render_many setup create one MRQ job per interval, keep absolute frame numbering and set use_custom_playback_range true. **This sequence uses 60 fps display frames** so custom_start_frame = 2 × lo and custom_end_frame = 2 × hi. Verify the actual display rate before adapting this to another sequence. Passing PNG indices directly renders the wrong time.
+3. Preview at two samples. Skip the first eight settling frames of each excerpt for review. Check approach, contact, rebound, hand overlap, wrist travel and both sleeves. After approval use eight samples in a fresh folder. Wait for the executor to finish, then check every file. The four final jobs produced 306 PNGs in Video7PatFinal_signs.
+
+| Sign | Render range | Replacement range |
+| --- | --- | --- |
+| 1 | [686, 761) | [712, 741) |
+| 2 | [2523, 2603) | [2549, 2583) |
+| 3 | [3176, 3248) | [3202, 3228) |
+| 4 | [7871, 7950) | [7897, 7930) |
+
+4. The extra frames allow hair to settle and provide transition checks. For this edit use [lo + 26, hi − 20) only after verifying that it covers every changed pose. Feed PNGs 8 through 9547 to FFmpeg in numeric order via image2pipe at 30 fps. Pick 122 replacement frames from Video7PatFinal_signs and the other 9,418 from Video7Delivery_signs. Trim the eight startup frames **once** across the full film. Never concatenate the review clips into the lesson.
+5. Use the original delivery composition, zoom 1.15 and Video7Delivery_FINAL.ass. Keep the teacher video and its 1.2 s lead. Map the already delayed audio from NEW_VIDEO_7_RENDERED.mp4 with stream copy, without another delay. Write a fresh MP4 with FFmpeg -n. Check both sides of each join, all four contacts, unchanged signs and ending. Verify 9,540 frames, 1280×720 at 30 fps, both streams 318 s and matching audio stream hashes. The approved edit passed these checks for count, duration and audio. No hand/body or hand-through-hand violations in the sampled windows. Left wrist travel relative to the old pose peaked at 16.43 cm, right at zero. Sleeve intersections remain. Keep all frames unless the owner authorizes removal.

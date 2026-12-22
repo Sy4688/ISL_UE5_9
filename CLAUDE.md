@@ -1,6 +1,6 @@
 # SignSaathi · desktop handoff for Claude
 
-> **Video 7 (Vivian)** - Follow the [approved lesson workflow](Docs/plans/video7_vivian.md) for the gloss clock, new alphabet, A and HE/SHE contacts, mouth cues, board, bubbles, preview and final render. Apply these exceptions only to this lesson.
+> **Video 7 (Vivian)** - Follow the [approved lesson workflow](Docs/plans/video7_vivian.md) for the gloss clock, new alphabet, A and HE/SHE contacts, [REMEMBER and partial renders](Docs/plans/video7_vivian.md#approved-remember-correction-and-selective-rendering), mouth cues, board, bubbles, preview and final render. Apply these exceptions only to this lesson.
 
 **Setting up the lesson clock on another PC?** Follow the [UE 5.9 setup and verification checklist](README.md#lesson-clock-setup-on-another-pc) first. It covers the shared sign assets, full editor build, private dataset and PIE test. Record any local blockers before starting new development.
 

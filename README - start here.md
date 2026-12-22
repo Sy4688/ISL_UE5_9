@@ -1,6 +1,6 @@
 # SignSaathi · original December handover
 
-> **Video 7 (Vivian)** - Follow the [approved lesson workflow](Docs/plans/video7_vivian.md) for the gloss clock, new alphabet, A and HE/SHE contacts, mouth cues, board, bubbles, preview and final render. Apply these exceptions only to this lesson.
+> **Video 7 (Vivian)** - Follow the [approved lesson workflow](Docs/plans/video7_vivian.md) for the gloss clock, new alphabet, A and HE/SHE contacts, [REMEMBER and partial renders](Docs/plans/video7_vivian.md#approved-remember-correction-and-selective-rendering), mouth cues, board, bubbles, preview and final render. Apply these exceptions only to this lesson.
 
 **Start with the [current README](README.md) and [desktop master plan](Docs/plans/00_master_plan_2026-12-18.md).** This file records the original UE 5.7 transfer. The old installation instructions, bundled dataset assumptions, EngineWire setup, Git details and first assignment below are historical. The current project uses UE 5.9.
 
