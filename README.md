@@ -1,5 +1,7 @@
 # SignSaathi
 
+> **Approved WITH** — Use the [cupped-hand reference and contact checks](VIVIAN_APPROVED.md#approved-with) whenever WITH is signed. The lesson timing and patch coordinates are specific to Video 7.
+
 > **Video 7 (Vivian)** - Follow the [approved lesson workflow](Docs/plans/video7_vivian.md) for the gloss clock, new alphabet, A and HE/SHE contacts, [REMEMBER and partial renders](Docs/plans/video7_vivian.md#approved-remember-correction-and-selective-rendering), mouth cues, board, bubbles, preview and final render. Apply these exceptions only to this lesson.
 
 A Windows desktop project for learning from video lessons with an Indian Sign Language (ISL) avatar. Paul Andrew S and Tarun R started the work at SSN College of Engineering. Saranya and collaborators are continuing it on Unreal Engine 5.9.

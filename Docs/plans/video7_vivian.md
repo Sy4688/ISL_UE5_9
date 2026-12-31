@@ -1,5 +1,9 @@
 # Video 7 · Vivian pronouns and the lesson preview
 
+> **Approved WITH** — Use the [cupped-hand reference and contact checks](../../VIVIAN_APPROVED.md#approved-with) whenever WITH is signed. The lesson timing and patch coordinates are specific to Video 7.
+
+The [current delivery notes](../../VIVIAN_APPROVED.md#partial-renders-and-video-7-recovery) supersede the historical output names and pacing below.
+
 Use this profile for the owner's **Video 7** subject pronouns lesson only. It takes precedence over the generic trainer recipe for this job. Keep desktop scheduling defaults and other lessons unchanged. Start with [UE 5.9 setup and MCP](../../PIPELINE_UE5_9.md). Confirm one editor operator, responsive Main, correct project, free disk and queue ownership. No Open a Copy, no version-suffixed project, no switching branches under an open editor. Keep a dated plan in Saved/Temp and new IDs, log, JSON and destination for every run. Preserve the working isl_signs.py, private data and all previous frames.
 
 ## Decisions to carry forward

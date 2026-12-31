@@ -1,5 +1,7 @@
 # SignSaathi on Unreal Engine 5.9: one-FBX sign render pipeline (for Claude)
 
+> **Approved WITH** — Use the [cupped-hand reference and contact checks](VIVIAN_APPROVED.md#approved-with) whenever WITH is signed. The lesson timing and patch coordinates are specific to Video 7.
+
 > **Video 7 (Vivian)** - Follow the [approved lesson workflow](Docs/plans/video7_vivian.md) for the gloss clock, new alphabet, A and HE/SHE contacts, [REMEMBER and partial renders](Docs/plans/video7_vivian.md#approved-remember-correction-and-selective-rendering), mouth cues, board, bubbles, preview and final render. Apply these exceptions only to this lesson.
 
 > **To the Claude reading this.** This file was written on 2026-12-17 from the session that rendered the letter **A**
